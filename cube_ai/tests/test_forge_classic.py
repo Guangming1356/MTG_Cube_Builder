@@ -104,12 +104,17 @@ def test_campaign_skips_only_pairings_with_unsupported_decks(tmp_path,monkeypatc
     monkeypatch.setattr(forge,'engine_description',lambda _cfg:dict(version='test'))
     monkeypatch.setattr(forge_classic,'cube_report',lambda *_a:None)
     monkeypatch.setattr(forge,'MATCHES',tmp_path)
+    from cube_ai import classic_learning
+    def unavailable(*args):
+        raise OSError('test model storage failure')
+    monkeypatch.setattr(classic_learning,'train',unavailable)
     def fake_game(_cfg,_deck_dir,order,seed,_clock,out,log):
         (out/log).write_text('fixture game',encoding='utf8')
         return dict(outcome='win',winner=order[0],order=order,seed=seed,log=log,turns=7,wall_seconds=.1,cache_hit=False,diagnostics=[])
     monkeypatch.setattr(forge,'run_battle',fake_game)
     spec=BuildSpec.from_dict(dict(mode='classic',players=4))
     result=forge_classic.simulate(SimpleNamespace(),[{'name':n} for n in cards],spec,pods=1,games_per_pod=4,workers=1)
+    assert result['learning_error']=='OSError' and (tmp_path/result['match_id']/'evidence.zip').exists()
     assert result['skipped_games']==2 and result['summary']['completed']==2
     assert result['tables'][0]['decks'][0]['unsupported']==['Missing']
     assert result['tables'][0]['decks'][0]['drafted']==['Missing']

@@ -173,9 +173,14 @@ def train(catalog,progress=lambda _:None):
 
 def _train(catalog,progress=lambda _:None):
     started=time.perf_counter();progress('学习历史实战：排除异常、重复比赛，按整桌与 Cube 分组')
-    data=collect(catalog,progress);x,y=data['x'],data['y'];groups=data['groups']
-    root=MODELS/(datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')+'_'+uuid.uuid4().hex[:8]);root.mkdir(parents=True)
-    report=dict(id=root.name,version=VERSION,games=data['games'],independent_groups=len(set(groups)),cubes=len(set(data['cubes'])),
+    return fit_activity(catalog,collect(catalog,progress),MODELS,VERSION,started)
+
+
+def fit_activity(catalog,data,folder,version,started):
+    """Shared grouped evaluation. Only the caller selects the dataset and model namespace."""
+    x,y=data['x'],data['y'];groups=data['groups']
+    root=folder/(datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')+'_'+uuid.uuid4().hex[:8]);root.mkdir(parents=True)
+    report=dict(id=root.name,format=data.get("format","commander"),version=version,games=data['games'],independent_groups=len(set(groups)),cubes=len(set(data['cubes'])),
         status='insufficient_data',active=False,targets=['前四完整个人周期的主动行动','每回合施放密度','本局施放过终结牌'],
         censored_games=data.get('censored_games',0),
         engine=data.get('engine'),catalog=catalog.signature,excluded_engine_games=data.get('excluded_engine_games',0),
@@ -184,6 +189,7 @@ def _train(catalog,progress=lambda _:None):
         independent_cube_families=len(set(data.get('families',[]))),
         activity_definition='完整个人周期内任意回合的施放、主动异能或宣攻；不计自动触发、下地及最后未完整观察的周期。四周期不足的整局不训练，可能少代表结束很早的牌组。',
         limitation='学习 Forge 原生 AI 的可观测行为，不预测人类娱乐性或认证牌力。没有把一副牌的胜负分摊到单卡。')
+    if 'observed' in data:report['observed']=data['observed']
     (root/'families.json').write_text(json.dumps(data.get('family_report',{}),ensure_ascii=False,indent=2),encoding='utf8')
     if len(set(groups))<10:
         report['reason']='独立轮抓牌组不足10组；保留固定评分，继续积累实战'
@@ -201,7 +207,7 @@ def _train(catalog,progress=lambda _:None):
     tr,va,te=[indices[k] for k in ['train','validation','test']]
     mean=x[tr].mean(axis=0);scale=x[tr].std(axis=0);scale[scale<.001]=1
     z=(x-mean)/scale;aug=np.column_stack([z,np.ones(len(z),dtype=np.float32)])
-    base=dict(version=VERSION,mean=mean.tolist(),scale=scale.tolist(),catalog=catalog.signature,engine=data.get('engine'))
+    base=dict(version=version,mean=mean.tolist(),scale=scale.tolist(),catalog=catalog.signature,engine=data.get('engine'))
     candidates=[]
     for alpha in [.1,1.,10.]:
         penalty=np.eye(aug.shape[1])*alpha;penalty[-1,-1]=0
@@ -269,15 +275,19 @@ def _train(catalog,progress=lambda _:None):
     (root/'split.json').write_text(json.dumps(dict(groups=groups,cubes=data['cubes'],families=data['families'],units=units,assignment=labels,sources=data['sources']),ensure_ascii=False),encoding='utf8')
     (root/'report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf8')
     if accepted:
-        temp=MODELS/'active.tmp';temp.write_text(json.dumps(chosen,ensure_ascii=False),encoding='utf8');temp.replace(MODELS/'active.json')
+        temp=folder/'active.tmp';temp.write_text(json.dumps(chosen,ensure_ascii=False),encoding='utf8');temp.replace(folder/'active.json')
     return report
 
 def active_model(catalog):
+    return load_active(catalog,MODELS,VERSION,engine_scope)
+
+
+def load_active(catalog,folder,version,scope_fn):
     try:
-        model=json.loads((MODELS/'active.json').read_text(encoding='utf8'))
+        model=json.loads((folder/'active.json').read_text(encoding='utf8'))
         if not isinstance(model,dict):return None
-        if not model.get('active') or model.get('version')!=VERSION or model.get('catalog')!=catalog.signature:return None
-        scope=engine_scope()
+        if not model.get('active') or model.get('version')!=version or model.get('catalog')!=catalog.signature:return None
+        scope=scope_fn()
         if scope is None or model.get('engine')!=scope:return None
         if model.get('kind') not in {'ridge','mlp'}:return None
         width=DECK_FEATURES*3;shapes=dict(mean=(width,),scale=(width,))
@@ -290,7 +300,11 @@ def active_model(catalog):
     except (OSError,ValueError,TypeError,KeyError):return None
 
 def status(catalog):
-    reports=sorted(MODELS.glob('*/report.json'),reverse=True);scope=engine_scope()
+    return model_status(catalog,MODELS,VERSION,engine_scope)
+
+
+def model_status(catalog,folder,version,scope_fn):
+    reports=sorted(folder.glob('*/report.json'),reverse=True);scope=scope_fn()
     latest=None;historical=None
     # A task started before an update can finish afterwards. Its legacy report
     # must not hide a current-version report or imply the active model is stale.
@@ -299,10 +313,10 @@ def status(catalog):
         except (OSError,ValueError):continue
         if not isinstance(record,dict):continue
         if historical is None:historical=record
-        if (record.get('version')==VERSION and scope is not None and record.get('engine')==scope
+        if (record.get('version')==version and scope is not None and record.get('engine')==scope
             and record.get('catalog')==catalog.signature):latest=record;break
     latest=latest or historical
-    model=active_model(catalog)
-    return dict(version=VERSION,active=bool(model),active_id=model.get('id') if model else None,latest=latest,
-                engine=scope,latest_compatible=bool(latest and latest.get('version')==VERSION and scope is not None
+    model=load_active(catalog,folder,version,scope_fn)
+    return dict(version=version,active=bool(model),active_id=model.get('id') if model else None,latest=latest,
+                engine=scope,latest_compatible=bool(latest and latest.get('version')==version and scope is not None
                     and latest.get('engine')==scope and latest.get('catalog')==catalog.signature))

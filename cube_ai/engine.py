@@ -228,6 +228,26 @@ def build(catalog, spec, previous=None, progress=lambda x:None, store=None):
             cons.add("禁止组合: "+" + ".join(combo),[c["name"] in combo for c in candidates],hi=len(combo)-1-fixed)
     rng=random.Random(spec.seed)
     chosen,solver=cons.solve([score(c)+rng.random()*.008 for c in candidates])
+    activity = None
+    if spec.mode == 'classic':
+        from .classic_learning import active_model, select_pool
+        predictor = active_model(catalog,spec.legality_format)
+        if predictor and spec.players*spec.rounds*spec.pack_size <= spec.size:
+            # Constrain both solutions identically. Only explore nearby objective values.
+            trial,trial_solver = cons.solve([score(c)+rng.random()*.08 for c in candidates])
+            def ordered_pool(cards):
+                rows = selected + [dict(name=c['name'],role='Main') for c in cards]
+                return sorted(rows,key=lambda r:(r['role'],catalog.cards[r['name']]['identity'],
+                                                 catalog.cards[r['name']]['mv'],r['name']))
+            fixed,alternative = ordered_pool(chosen),ordered_pool(trial)
+            if fixed != alternative and not audit(catalog,alternative,spec,strict=True)['hard_errors']:
+                try:
+                    activity = select_pool(catalog,spec,fixed,alternative,predictor)
+                except ValueError:
+                    # Draft collation can be infeasible even when the Cube itself is legal.
+                    activity = dict(model_id=predictor['id'],selected='baseline',reason='draft_unavailable')
+                if activity['selected']=='alternative':
+                    chosen,solver = trial,trial_solver
     selected.extend({"name":c["name"],"role":"Main"} for c in chosen)
     selected.sort(key=lambda r:(r["role"],catalog.cards[r["name"]]["identity"],catalog.cards[r["name"]]["mv"],r["name"]))
     report=audit(catalog,selected,spec,strict=True)
@@ -242,6 +262,7 @@ def build(catalog, spec, previous=None, progress=lambda x:None, store=None):
                             "brackets":BRACKET_VERSION if power else None,
                             "feedback_model":model and model["model_id"],"seed":spec.seed,
                             "engine":"scipy-milp + Oracle ontology","seconds":round(time.monotonic()-start,2)})
+    if activity is not None:result['provenance']['draft_activity']=activity
     return result
 
 def audit(catalog,rows,spec,unresolved=None,strict=False):

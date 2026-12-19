@@ -1,4 +1,5 @@
 {
+  "两人对局累计学习记录": "Cumulative learning from two-player games",
   "万智牌 Cube 助手": "MTG Cube Builder",
   "构筑助手": "Cube Builder",
   "万智牌构筑工作台": "Magic: The Gathering Cube workspace",
@@ -310,5 +311,21 @@
   "真实 Forge Draft 规则与原生 AI；每局两人、40 张、20 点生命。未支持的牌组仅跳过相关配对，不替换牌。小样本和同桌对局不能证明颜色平衡或人类胜率；异常和超时不计为正常胜负。": "Games use Forge Draft rules and native AI: two players, 40 cards and 20 starting life. Only pairings involving unsupported decks are skipped; cards are not replaced. Small samples and same-pod games do not establish color balance or human win rates. Errors and timeouts are excluded from normal outcomes.",
   "双引擎入口诊断目前仅支持三人 Commander 对局": "The two-engine entry diagnostic currently supports only three-player Commander games.",
   "Java 路径无法适配当前 Windows 编码，请选择标准 Java 运行环境": "The Java path is incompatible with the Windows system code page; select a standard Java runtime.",
-  "无法创建兼容当前 Windows 编码的 Java 临时路径": "Unable to create a temporary Java path compatible with the Windows system code page."
+  "无法创建兼容当前 Windows 编码的 Java 临时路径": "Unable to create a temporary Java path compatible with the Windows system code page.",
+  "更新传统轮抽模型": "Update draft model",
+  "更新指挥官模型": "Update Commander model",
+  "已启用通过验证的两人对局模型": "A validated two-player model is active.",
+  "使用固定评分": "Using fixed scores",
+  "历史报告与当前版本不兼容，请重新学习。": "The earlier report is incompatible with this version. Run learning again.",
+  "完成新的两人对局后会自动检查学习数据。": "New two-player games are checked for training automatically.",
+  "本次模型通过验证。": "This model passed validation.",
+  "需要更多独立牌池与轮抽桌，本次没有启用新模型。": "More independent pools and draft pods are needed. No new model was activated.",
+  "本次模型未通过验证，保留之前的评分。": "The new model did not pass validation. Prior scoring remains in use.",
+  "行动包括施放咒语、主动异能或宣攻。同一桌的配对留在同一组，缓存对局不重复计数。行动率不等于胜率。": "Actions include casting spells, activating abilities and attacking. Games from one pod stay together. Cached games count only once. Activity does not measure win rate.",
+  "实战记录已保存，自动学习未完成。请重试更新模型。": "Games were saved. Automatic learning could not finish. Try updating the model again.",
+  "两套合规方案各轮抽八桌，选择模型预测前期行动率更高的方案。": "Both legal candidates were drafted for eight pods each. The model favored the alternative for its higher predicted early activity.",
+  "保留原构筑方案，备选方案没有显示足够的前期行动率优势。": "Kept the original build. The alternative showed insufficient evidence of higher early activity.",
+  "独立轮抓牌组不足10组；保留固定评分，继续积累实战": "Fewer than ten independent draft groups. Keep collecting games.",
+  "学习历史实战：排除异常、重复比赛，按整桌与 Cube 分组": "Checking game history, excluding invalid or duplicate games and grouping by draft pod and Cube.",
+  "传统轮抽完成新对局后自动检查学习数据。指挥官在实战改进后更新。两类模型分开验证。": "New traditional draft games trigger a learning check. Commander learning runs after game-based optimization. The models are validated separately."
 }

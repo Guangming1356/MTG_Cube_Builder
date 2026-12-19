@@ -18,6 +18,9 @@
     'Continue with ChatGPT':'使用 ChatGPT 继续'
   };
   const dynamicRules = [
+    [/^可用于学习的对局 (\d+) · 轮抽桌 (\d+) · 牌池来源 (\d+)$/, (_,games,pods,pools) => `Eligible games: ${games} · Draft pods: ${pods} · Pool families: ${pools}`],
+    [/^前四个完整周期的行动率 ([\d.]+)% · 玩家出场 (\d+)$/, (_,rate,players) => `Activity in the first four complete cycles: ${rate}% · Player appearances: ${players}`],
+    [/^引擎不匹配 (\d+) · 牌池不匹配 (\d+) · 证据不一致 (\d+) · 周期不足 (\d+)$/, (_,engine,pool,evidence,cycles) => `Engine mismatch: ${engine} · Pool mismatch: ${pool} · Inconsistent evidence: ${evidence} · Too few cycles: ${cycles}`],
     [/^当前最低要求：互动\s*(\S+)\s*张\s*·\s*扫场\s*(\S+)\s*张\s*·\s*终结\s*(\S+)\s*张。$/, (_,a,b,c) => `Configured minimums: ${a} interaction · ${b} board wipes · ${c} finishers.`],
     [/^指挥官槽位\s*\/\s*合格传奇\s*(\S+)$/, (_,n) => `Commander slots / eligible commanders: ${n}`],
     [/^(\d+)\s*桌\s*·\s*可组牌率\s*([\d.]+)%$/, (_,pods,rate) => `${pods} draft pods · ${rate}% buildable decks`],

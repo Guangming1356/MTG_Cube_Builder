@@ -49,7 +49,7 @@ def classic_pairings(ids,games):
     return orders[:games]
 
 
-def write_classic_deck(deck,path,index,catalog):
+def deck_text(deck,identifier,index):
     if deck.get('commander'):raise ValueError('传统轮抽牌组不能包含指挥官区')
     main=Counter(deck['spells']+deck['lands']);drafted=Counter(deck['drafted'])
     for name in deck['spells']+deck['lands']:
@@ -61,9 +61,13 @@ def write_classic_deck(deck,path,index,catalog):
     if sum(main.values())!=40:raise ValueError('传统轮抽牌组必须为 40 张')
     missing=[n for n in main if not forge.engine_name(n,index)]
     if missing:raise ValueError('Forge 不支持这些牌，未替换或丢弃：'+', '.join(missing))
-    lines=['[metadata]','Name='+path.stem,'[Main]']
+    lines=['[metadata]','Name='+identifier,'[Main]']
     lines += [str(count)+' '+forge.engine_name(name,index) for name,count in sorted(main.items())]
-    path.write_text('\n'.join(lines)+'\n',encoding='utf8')
+    return '\n'.join(lines)+'\n'
+
+
+def write_classic_deck(deck,path,index,catalog):
+    path.write_text(deck_text(deck,path.stem,index),encoding='utf8')
     return dict(main=40,commander=0,total=40,sha256=forge.sha256(path),deck_policy=deck.get('deck_policy','quality'))
 
 
@@ -138,11 +142,28 @@ def simulate(catalog,rows,spec,pods=10,games_per_pod=8,clock_seconds=90,progress
                 game_wall_seconds_sum=round(sum(r['wall_seconds'] for r in records),3),peak_pending=peak_pending,isolated_worker_directories=True,scheduling=scheduling),
             pod_seeds=pod_seeds,preferred_guilds=preferred_guilds,skipped_pods=sum('skip_reason' in p for p in tables),skipped_games=skipped,
             limitation='真实 Forge Draft 规则与原生 AI；每局两人、40 张、20 点生命。未支持的牌组仅跳过相关配对，不替换牌。小样本和同桌对局不能证明颜色平衡或人类胜率；异常和超时不计为正常胜负。')
-        atomic_json(out/'report.json',result);atomic_json(out/'cube.json',dict(cards=rows,spec=spec.to_dict()))
+        atomic_json(out/'cube.json',dict(cards=rows,spec=spec.to_dict()))
+        atomic_json(out/'report.json',result)
+        if any(g['outcome'] in {'win','draw'} and g.get('cache_hit') is False for g in records):
+            from .classic_learning import train
+            try:
+                result['learning']=train(catalog,spec.legality_format,progress)
+            except (OSError,ValueError,KeyError,TypeError,AttributeError) as exc:
+                # Preserve completed games even if local model storage is unavailable.
+                result['learning_error']=type(exc).__name__
+            atomic_json(out/'report.json',result)
         text=(f'# Forge 传统轮抽对局报告\n\n- 引擎：{config["version"]}；每局两人、40 张、20 点生命\n'
               f'- 轮抽：{pods} 桌；每桌计划 {games_per_pod} 局；跳过配对 {skipped} 局\n'
               f'- 正常完成：{summary["completed"]}/{len(records)} 局\n\n{result["limitation"]}\n\n## 每局记录\n\n')
         text+='\n'.join(f'- 桌 {r["pod"]+1} 局 {r["game"]+1}：{r["outcome"]}；胜者 {r["winner"]}；日志 [{r["log"]}]({r["log"]})' for r in records)
+        if learning:=result.get('learning'):
+            text+=f"\n\n## 两人对局累计学习记录\n\n可用 {learning['games']} 局，轮抽 {learning['independent_groups']} 桌，牌池来源 {learning['independent_cube_families']} 组。\n"
+            text+=f"引擎不匹配 {learning['excluded_engine_games']}，牌池不匹配 {learning['excluded_pool_games']}，证据不一致 {learning['excluded_evidence_games']}，周期不足 {learning['censored_games']}。\n"
+            if (rate:=learning['observed']['early_activity']) is not None:
+                text+=f"前四个完整周期的行动率 {rate:.1%}，玩家出场 {learning['observed']['players']} 次。行动率不等于胜率。\n"
+            text+='本次模型通过验证。' if learning['active'] else '本次没有启用新模型。'
+        elif result.get('learning_error'):
+            text+='\n\n实战记录已保存，自动学习未完成。请重试更新模型。'
         (out/'report.md').write_text(text+'\n',encoding='utf8')
         with zipfile.ZipFile(out/'evidence.zip','w',zipfile.ZIP_DEFLATED) as archive:
             for path in forge.evidence_files(out):archive.write(path,path.relative_to(out))

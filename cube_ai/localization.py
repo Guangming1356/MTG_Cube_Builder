@@ -97,7 +97,17 @@ def match_report_english(result):
         *([f"Skipped pairings involving unsupported decks: {result['skipped_games']}."] if 'skipped_games' in result else []),
         '',('Results reflect the specific drafting, deck-building, and Forge AI strategies. '
             'Small samples do not establish color balance or human win rates. Engine failures and timeouts are excluded from ordinary results.'),
-        '','## Game records','']
+        '']
+    if learning:=result.get('learning'):
+        lines.extend(['## Cumulative two-player learning','',
+            f"Eligible games {learning['games']} · Draft pods {learning['independent_groups']} · Pool families {learning['independent_cube_families']}",
+            f"Excluded for engine mismatch {learning['excluded_engine_games']}, pool mismatch {learning['excluded_pool_games']}, inconsistent evidence {learning['excluded_evidence_games']}, fewer than four complete cycles {learning['censored_games']}."])
+        if (rate:=learning['observed']['early_activity']) is not None:
+            lines.append(f"Early action rate {rate:.1%} across {learning['observed']['players']} player appearances. This measures activity in four complete cycles, not win rate.")
+        lines.append('The new model passed validation.' if learning['active'] else 'No new model was activated.')
+    elif result.get('learning_error'):
+        lines.append('Games were saved. Automatic learning could not finish. Try updating the model again.')
+    lines.extend(['','## Game records',''])
     for game in result['games']:
         log=game['log'];winner=game.get('winner') or 'none';turns=game.get('turns')
         lines.append(f"- Pod {game['pod']+1}, game {game['game']+1}: {game['outcome']}; winner: {winner}; turns: {turns if turns is not None else 'unknown'}; [log]({log})")

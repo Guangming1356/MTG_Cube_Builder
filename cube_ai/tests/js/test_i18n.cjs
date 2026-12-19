@@ -17,7 +17,8 @@ report.setAttribute('href', '/exports/abc/report.md');
 const content = text('你好');
 const dynamic = text('找到 7 张牌：颜色身份 WU');
 const metric = text('当前最低要求：互动 45 张 · 扫场 9 张 · 终结 22 张。');
-const root = new Element('HTML', [new Element('DIV', [content]), new Element('DIV', [dynamic]), new Element('DIV', [metric]), option, report]);
+const learning = text('可用于学习的对局 10 · 轮抽桌 2 · 牌池来源 1');
+const root = new Element('HTML', [new Element('DIV',[learning]),new Element('DIV', [content]), new Element('DIV', [dynamic]), new Element('DIV', [metric]), option, report]);
 const selector = new Element('SELECT');
 const preview = new Element('DIV');
 let observer;
@@ -28,6 +29,7 @@ const context = {document: {documentElement: root, getElementById: id => id === 
 vm.runInNewContext(fs.readFileSync(process.argv[2], 'utf8'), context);
 setImmediate(() => {
   assert.equal(content.nodeValue, 'Hello');
+  assert.equal(learning.nodeValue, 'Eligible games: 10 · Draft pods: 2 · Pool families: 1');
   assert.equal(optionText.nodeValue, 'Option');
   assert.equal(option.getAttribute('value'), '选项');
   assert.equal(report.getAttribute('href'), '/exports/abc/report.md?lang=en');
@@ -39,6 +41,7 @@ setImmediate(() => {
   assert.equal(content.nodeValue, 'Goodbye');
   context.window.cubeI18n.setLanguage('zh-CN');
   assert.equal(content.nodeValue, '再见');
+  assert.equal(learning.nodeValue, '可用于学习的对局 10 · 轮抽桌 2 · 牌池来源 1');
   assert.equal(dynamic.nodeValue, '找到 7 张牌：颜色身份 WU');
   assert.equal(metric.nodeValue, '当前最低要求：互动 45 张 · 扫场 9 张 · 终结 22 张。');
   assert.equal(optionText.nodeValue, '选项');

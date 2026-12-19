@@ -144,7 +144,7 @@ def game_trace(catalog,log,decks,*,extended=False):
             spellcasts=0,first_spell_turn=None,damage_taken=0,loss_reason=None)
         if extended:
             players[d['id']].update(cycle_spells=[],cycle_activations=[],cycle_attacks=[],early_offturn_casts=0)
-        for n in d['spells']+[d['commander']]:
+        for n in d['spells']+([d['commander']] if d.get('commander') else []):
             c=catalog.cards[n]
             cards[n.split(' // ')[0]]=n
             if ' // ' in n:cards[n.split(' // ')[1]]=n

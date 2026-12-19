@@ -25,4 +25,6 @@ English is the default for a new installation. Select **中文** or **English** 
 
 Draft settings include the number of players and packs, cards per pack, picks per turn, and either passing each pack once or drafting all cards. Random collation is available; seeded packs apply only to the single-pass mode. Automatic drafters currently favor two-color decks and do not model every Vintage combo or player decision.
 
-The current game-outcome learner runs after Commander Forge optimization rather than after every standalone draft. Vintage decks can now play two-player Forge Draft games, but these games do not yet train a separate Vintage model.
+Commander learning runs after Forge optimization. Traditional drafts check for new training data after each batch of native games. Vintage, Legacy, Modern and Pauper have separate reports and model files. In the report, use **Update draft model** to recheck saved games. A standalone draft without games receives a deck assessment only.
+
+The model estimates early activity, spell frequency and whether a finisher was cast. It does not predict human win rates. Adoption requires independent validation. If no model qualifies, construction keeps the fixed scoring rules. See [Vintage draft behavior](cube_ai/docs/VINTAGE_DRAFT.md) for thresholds and limitations.

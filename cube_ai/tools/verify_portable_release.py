@@ -229,6 +229,13 @@ print(json.dumps(dict(front_aliases=len(pairs),trace_names=len(trace_name_pairs(
                         print('Classic Forge log tail:',response.read().decode('utf8',errors='replace')[-2500:],flush=True)
                 except (OSError,ValueError):pass
             raise AssertionError('Classic Forge validation requires a completed game and no engine errors')
+        learning=classic_result['learning']
+        assert learning['format']=='classic:vintage' and not learning['active']
+        assert learning['games']+learning['censored_games']==classic_result['summary']['completed'],learning
+        assert learning['observed']['players']==learning['games']*2
+        assert request(url+'api/performance?classic=vintage')['learning']['latest']['id']==learning['id']
+        assert request(url+'api/performance?classic=legacy')['learning']['latest'] is None
+        assert request(url+'api/performance')['learning']['latest'] is None
         request(url+'api/shutdown',{});time.sleep(1);url=start()
         restored=request(url+'api/job?id='+job)
         assert restored['state']=='done' and restored['result']==result['result']
@@ -239,7 +246,7 @@ print(json.dumps(dict(front_aliases=len(pairs),trace_names=len(trace_name_pairs(
                     lazy_solver_import=True,full_cube_generation=True,calibration_reference_validation=True,blocker_display_validation=True,
                     colorless_preference_validation=True,commander_mana_validation=True,paper_release_validation=True,
                     scoped_rules_validation=True,catalog_cache_format_validation=True,early_result_recording_validation=True,
-                    deck_policy_validation=True,entry_cost_validation=True,commander_selection_validation=True,mana_payment_validation=True,readiness_stream_validation=True,rules_scope_validation=True,classic_forge_validation=True)
+                    deck_policy_validation=True,entry_cost_validation=True,commander_selection_validation=True,mana_payment_validation=True,readiness_stream_validation=True,rules_scope_validation=True,classic_forge_validation=True,classic_learning_validation=True)
         args.out.write_text(json.dumps(report,indent=2),encoding='utf8');print(json.dumps(report),flush=True)
     finally:
         if url:
