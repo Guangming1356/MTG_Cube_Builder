@@ -6,7 +6,7 @@ from .entry_costs import entry_burden
 from .commander_rules import eligible as commander_eligible,setup_requirements
 from .casting_costs import extract as casting_requirements
 
-VERSION = "ontology-1.6"
+VERSION = "ontology-1.7"
 FAST_MANA = set("Black Lotus|Lotus Petal|Mana Crypt|Mana Vault|Sol Ring|Chrome Mox|Mox Diamond|Mox Opal|Mox Amber|Mox Jasper|Lion's Eye Diamond|Jeweled Lotus|Grim Monolith|Simian Spirit Guide|Elvish Spirit Guide".split("|"))
 LOCKS = {"Stasis", "Winter Orb", "Static Orb", "Armageddon", "Ravages of War", "Jokulhaups", "Worldfire"}
 COMBOS = [
@@ -51,12 +51,8 @@ def oracle(raw):
     return raw.get("oracle_text") or "\n".join(f.get("oracle_text", "") for f in raw.get("card_faces", []))
 
 def tribes_from_cards(cards):
-    types = set()
-    for c in cards:
-        for front in c.get("type_line", "").split(" // "):
-            if "Creature" in front and "—" in front:
-                types.update(front.split("—", 1)[1].lower().split())
-    return types
+    from .card_roles import creature_types
+    return creature_types(cards)
 
 @lru_cache(maxsize=4)
 def tribal_pattern(tribes):
@@ -75,6 +71,12 @@ def tribal_requirements(text, tribes):
     found = []
     pattern,mapping=tribal_pattern(tuple(sorted(tribes)))
     for hit in pattern.finditer(text):
+        # A restriction excluding a type is not a request for that type.
+        if text[:hit.start()].lower().endswith('non-'):continue
+        # Gaining a subtype does not require another card with that subtype.
+        if (re.search(r'\b(?:is|becomes?)\s+$',text[:hit.start()],re.I)
+                and re.match(r'\s+in addition to (?:its|their) other types',text[hit.end():],re.I)):
+            continue
         noun=next(x for x in hit.groups() if x)
         t=mapping[noun.lower()]
         variants='(?:'+'|'.join(re.escape(k) for k,v in mapping.items() if v==t)+')'
@@ -128,6 +130,14 @@ def extract(raw, tribes):
     # Self references are not demands for the card's creature subtype.
     dependency_text=text.replace(name,'').replace(name.split(' // ')[0],'')
     subtype_dependencies = tribal_requirements(dependency_text, tribes)
+    # Preserve the existing narrow-package filter for noncreature dependencies.
+    # Ordinary Forest search, time counters and "each time" are generic.
+    narrow = tribal_requirements(dependency_text, ('equipment','shrine','saga','background',
+                                                  'food','clue','treasure','book'))
+    narrow = [n for n in narrow if n != 'chosen_type']
+    if 'equipment' in narrow:
+        from .card_roles import resource_roles
+        if resource_roles(raw)['equipment_piece']:narrow.remove('equipment')
     front_unusable = raw.get('layout')=='meld' and not mana_cost
     if front_unusable:commander=False
     commander_setup=setup_requirements(front.get('oracle_text',text),front.get('name',name),mana_cost) if commander else []
@@ -177,6 +187,7 @@ def extract(raw, tribes):
                 fast_mana=bool(fast), mld=mld, quality=round(score, 3), vector=vector,
                 front_unusable=bool(front_unusable),extra_deck=extra_deck,named_dependency=bool(named_dependency),
                 calibrated=name in CALIBRATION, mana_cost=mana_cost,
+                **({'narrow_subtypes':narrow} if narrow else {}),
                 **casting,
                 **({'commander_setup':commander_setup} if commander_setup else {}),
                 **({'entry_risks':burden['risks']} if burden['risks'] else {}))

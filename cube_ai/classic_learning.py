@@ -63,7 +63,10 @@ def verified_deck(catalog, folder, deck, index):
 
 def collect(catalog, fmt, progress=lambda _: None):
     namespace(fmt)
+    # Forge task workers hold only their current pool. Keep that fast path for
+    # one-Cube histories and lazily expand once when another pool needs it.
     scope = engine_scope()
+    expanded = False
     x, y, groups, cubes, sources = [], [], [], [], []
     entities, pools, seen, counts = {}, {}, set(), Counter()
     index = None
@@ -94,6 +97,16 @@ def collect(catalog, fmt, progress=lambda _: None):
             rows = original['cards']
             cube = hashlib.sha256(json.dumps(rows,sort_keys=True).encode()).hexdigest()
             if cube != r['cube_sha256'] or original['spec'] != spec:
+                raise ValueError
+            if not expanded and any(row['name'] not in catalog.cards for row in rows):
+                expanded = True
+                from .catalog import Catalog
+                if isinstance(catalog,Catalog) and catalog.source is None:
+                    full = Catalog()
+                    if full.signature != catalog.signature:
+                        raise ValueError('牌库版本不匹配，请重新学习')
+                    catalog = full
+            if any(row['name'] not in catalog.cards for row in rows):
                 raise ValueError
             # Role-only edits do not create a new source for generalization.
             pools[cube] = pool_counts([dict(row,role='card') for row in rows],catalog)

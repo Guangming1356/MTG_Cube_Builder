@@ -30,3 +30,5 @@ Commander learning runs after Forge optimization. Traditional drafts check for n
 The model estimates early activity, spell frequency and whether a finisher was cast. It does not predict human win rates. Adoption requires independent validation. If no model qualifies, construction keeps the fixed scoring rules. See [Vintage draft behavior](cube_ai/docs/VINTAGE_DRAFT.md) for thresholds and limitations.
 
 In Vintage drafts with combos enabled, the draft report tracks Painter’s Servant and Grindstone. It shows how often both were drafted together, both made the deck, or only one was included. These counts describe deck construction. They do not establish how often a combo resolves during play.
+
+Version 0.2.33 corrects creature type checks for Forest searches, time counters and negative type restrictions. Narrow equipment requirements are still filtered separately. Background learning can now use compatible games from other pools. The feature version changed, so older models must be trained and validated again. Saved matches remain intact.

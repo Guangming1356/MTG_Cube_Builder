@@ -45,3 +45,28 @@ def test_modal_equipment_face_is_a_resource_but_equipment_tutor_is_access():
     assert resource_roles(card)['equipment_piece']
     roles=resource_roles(dict(type_line='Sorcery',oracle_text='Search your library for an Equipment card, put it into your hand, then shuffle.'))
     assert not roles['equipment_piece'] and roles['equipment_access'] and roles['equipment_payoff']
+
+
+def test_catalog_uses_creature_type_parser_for_real_cards():
+    from cube_ai.catalog import Catalog,exclusion_reasons
+    from cube_ai.config import BuildSpec
+    c=Catalog()
+    for name in ['Misty Rainforest','Wood Elves','Everflowing Chalice','Hydroid Krasis',
+                 'Restoration Angel','Skyknight Squire']:
+        card=c.cards[name]
+        assert not card['tribal'] and not card.get('narrow_subtypes'),name
+    assert c.cards['Haakon, Stromgald Scourge']['tribal']==['knight']
+    aid=c.cards["Sigarda's Aid"]
+    assert not aid['tribal'] and aid['narrow_subtypes']==['equipment']
+    assert any('窄副类别' in x for x in exclusion_reasons(aid,BuildSpec()))
+    assert not any('窄副类别' in x for x in exclusion_reasons(aid,BuildSpec(avoid_tribal=False)))
+
+
+def test_exclusion_and_type_gain_do_not_hide_other_positive_requirements():
+    from cube_ai.features import tribal_requirements,tribes_from_cards
+    types=tribes_from_cards([dict(type_line='Creature — Time Lord Doctor'),
+        dict(type_line='Artifact Creature — Equipment Knight'),dict(type_line='Land Creature — Forest Angel')])
+    assert types=={'time lord','doctor','knight','angel'}
+    assert tribal_requirements('Exile target non-Angel creature. Other Knights you control get +1/+1.',types)==['knight']
+    assert tribal_requirements('It becomes a Knight in addition to its other types. Other Angels you control have vigilance.',types)==['angel']
+    assert tribal_requirements('Whenever a Knight you control dies, draw a card.',types)==['knight']

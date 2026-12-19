@@ -169,3 +169,22 @@ def test_learning_in_english_match_report(match,catalog):
     text=match_report_english(r)
     assert 'Eligible games 4' in text and 'Early action rate 50.0%' in text and 'No new model was activated' in text
     assert '两人' not in text
+
+
+def test_worker_snapshot_loads_compatible_history_once(match,catalog,monkeypatch):
+    folder,r=match
+    thin=Catalog.from_records([catalog.cards['Lightning Bolt']],catalog.snapshot,catalog.signature)
+    calls=[]
+    def load(self):
+        calls.append(True)
+        self.__dict__.update(catalog.__dict__)
+    monkeypatch.setattr(Catalog,'__init__',load)
+    full=learning.collect(catalog,'vintage')
+    assert not calls
+    result=learning.collect(thin,'vintage')
+    assert calls==[True] and len(thin.cards)==1
+    assert result['games']==4 and result['excluded_evidence_games']==0
+    assert result['families']==full['families'] and np.array_equal(result['x'],full['x'])
+    thin.signature='older'
+    mismatch=learning.collect(thin,'vintage')
+    assert mismatch['games']==0 and mismatch['excluded_pool_games']==4

@@ -16,6 +16,8 @@
 
 0.2.32 在允许组合技的 Vintage 轮抽中增加 Painter’s Servant 和 Grindstone 的配合判断。轮抽报告分别统计同时抓到、同时入组和单独入组的次数。[查看固定种子对照与局限](cube_ai/docs/VINTAGE_DRAFT.md)。
 
+0.2.33 修复搜寻树林、时间指示物和部分类型限制被误判为部族配合的问题。传统轮抽自动学习也可读取其他牌池的兼容实战。牌库特征版本升级，历史对局保留，旧模型需重新验证。
+
 ## 普通玩家从这里开始
 
 1. 打开 [最新版本下载](https://github.com/Guangming1356/MTG_Cube_Builder/releases/latest)。

@@ -1,15 +1,15 @@
-## 0.2.32 — Vintage combo drafting
+## 0.2.33 — Card eligibility and cross-pool learning
 
-With combos enabled, Vintage drafters now look for the second piece of Painter’s Servant and Grindstone. The deck builder lowers the priority of a lone piece. Draft reports show how often both cards were drafted and included.
+- Forest searches, time counters and non-Angel targeting no longer trigger the creature type filter. Dedicated equipment support still receives a separate check.
+- Automatic learning can now read compatible games from other Cubes, even when the worker started with a smaller card snapshot.
+- The updated card features invalidate older model versions. Your game files remain available for retraining and validation. A fresh installation starts in English.
 
-In a repeat check of 300 eight-player drafts, 94 of 2,400 decks included both pieces, up from 19. Decks with just one piece fell from 325 to 5. These counts measure assembly only. The six selected games did not show both cards cast together. See [methods and limitations](https://github.com/Guangming1356/MTG_Cube_Builder/blob/v2026.12.20-r2/cube_ai/docs/VINTAGE_DRAFT.md).
+Extract the Windows x64 ZIP and double-click **启动Cube助手.exe**. Keep the old installation if it contains your data.
 
-Extract the Windows x64 ZIP and double-click **启动Cube助手.exe**. English is the default for new installations.
+## 牌张筛选与跨牌池学习
 
-## Vintage 双卡配合
+- 修复搜寻树林、时间指示物、指定非天使目标等被误判为部族配合的问题。依赖装备等专门组件的牌仍单独检查。
+- 后台自动学习仅在需要时载入完整牌库，使其他 Cube 的兼容实战也能参与训练。
+- 牌库特征版本已升级，旧模型需要重新训练和验证。已有对局文件保留。
 
-允许组合技时，Vintage 自动轮抽会优先补齐 Painter’s Servant 和 Grindstone，组牌会降低孤立组件的优先级。轮抽报告增加抓到和实际入组的统计。
-
-另换种子复测 300 桌，共 2,400 副牌。同时入组从 19 副增加到 94 副，单独入组从 325 副减少到 5 副。另选的六局实战里没有出现两张牌都施放的情况，尚无法据此判断胜率变化。
-
-解压 Windows x64 便携包，双击 **启动Cube助手.exe**。新安装默认英语，可切换中文。
+解压 Windows x64 便携包，双击 **启动Cube助手.exe**。新安装默认英语，可切换中文。旧目录有个人数据时请保留。

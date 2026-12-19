@@ -327,5 +327,8 @@
   "保留原构筑方案，备选方案没有显示足够的前期行动率优势。": "Kept the original build. The alternative showed insufficient evidence of higher early activity.",
   "独立轮抓牌组不足10组；保留固定评分，继续积累实战": "Fewer than ten independent draft groups. Keep collecting games.",
   "学习历史实战：排除异常、重复比赛，按整桌与 Cube 分组": "Checking game history, excluding invalid or duplicate games and grouping by draft pod and Cube.",
-  "传统轮抽完成新对局后自动检查学习数据。指挥官在实战改进后更新。两类模型分开验证。": "New traditional draft games trigger a learning check. Commander learning runs after game-based optimization. The models are validated separately."
+  "传统轮抽完成新对局后自动检查学习数据。指挥官在实战改进后更新。两类模型分开验证。": "New traditional draft games trigger a learning check. Commander learning runs after game-based optimization. The models are validated separately.",
+  "窄副类别依赖": "Narrow subtype requirement",
+  "部族依赖": "Creature type requirement",
+  "牌库版本不匹配，请重新学习": "Card catalog mismatch. Run learning again."
 }
