@@ -19,7 +19,7 @@ from pathlib import Path
 from .config import ROOT
 from .draft import draft_pod
 from .engine import audit
-from .forge_setup import RUNTIME, sha256, write_profile
+from .forge_setup import RUNTIME, sha256, write_profile, escaped
 from .experiment import MAX_PODS, execution_resources
 from .game_queue import GameQueue
 
@@ -76,10 +76,8 @@ def worker_home(config,out):
                 env=env,check=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
                 creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
     else:link.symlink_to(target,target_is_directory=True)
-    def escaped(path):
-        return ''.join(c if ord(c)<128 else f'\\u{ord(c):04x}' for c in path.resolve().as_posix())
     (home/'forge.profile.properties').write_text(
-        f'userDir={escaped(home/"userdata")}\ncacheDir={escaped(home/"cache")}\n',encoding='ascii')
+        f'userDir={escaped((home/"userdata").resolve())}\ncacheDir={escaped((home/"cache").resolve())}\n',encoding='ascii')
     _worker_state.home=(key,home)
     return home
 
@@ -118,6 +116,8 @@ def configuration(compatibility_mode=None):
     except (OSError,ValueError,KeyError):pass
     from .forge_compat import apply as compatibility
     value=compatibility(value,mode=compatibility_mode)
+    from .java_launcher import launcher
+    value['java']=launcher(value['java'])
     from .tuning import apply
     return apply(value)
 
@@ -347,14 +347,15 @@ def _run_battle(config,deck_dir,order,seed,clock_seconds,out,log_name):
             return value
         except WorkerUnavailable as e:
             fallback=str(e) # Startup unavailable: the untouched native CLI is the fallback.
+    from .java_launcher import argument
     command=[config['java'],f'-Xmx{config.get("heap_mib",2048)}m',*config.get('jvm_options',[]),'-Dfile.encoding=UTF-8','-Djava.awt.headless=true']
     if config.get('extra_classpath'):
         # -cp does not apply the JAR's manifest module declarations. Preserve
         # exactly the reviewed native entry declarations when adding an overlay.
         command += ['--add-opens='+name+'=ALL-UNNAMED' for name in config.get('native_add_opens',[])]
-        command += ['-cp',os.pathsep.join([*config['extra_classpath'],config['jar']]),config['native_main_class']]
-    else:command += ['-jar',config['jar']]
-    command += ['sim','-D',str(deck_dir.resolve()),'-d',*[n+'.dck' for n in order],
+        command += ['-cp',os.pathsep.join(map(argument,[*config['extra_classpath'],config['jar']])),config['native_main_class']]
+    else:command += ['-jar',argument(config['jar'])]
+    command += ['sim','-D',argument(deck_dir.resolve()),'-d',*[n+'.dck' for n in order],
         '-f',config.get('game_format','Commander'),'-n','1','-s',str(seed),'-c',str(clock_seconds)]
     home=worker_home(config,out)
     started=time.monotonic();timeout=False

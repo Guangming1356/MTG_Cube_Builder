@@ -308,5 +308,7 @@
   "需要载入三人 Commander 或传统 Cube": "Load a three-player Commander or traditional Cube",
   "请先载入一套 Cube": "Load a Cube first",
   "真实 Forge Draft 规则与原生 AI；每局两人、40 张、20 点生命。未支持的牌组仅跳过相关配对，不替换牌。小样本和同桌对局不能证明颜色平衡或人类胜率；异常和超时不计为正常胜负。": "Games use Forge Draft rules and native AI: two players, 40 cards and 20 starting life. Only pairings involving unsupported decks are skipped; cards are not replaced. Small samples and same-pod games do not establish color balance or human win rates. Errors and timeouts are excluded from normal outcomes.",
-  "双引擎入口诊断目前仅支持三人 Commander 对局": "The two-engine entry diagnostic currently supports only three-player Commander games."
+  "双引擎入口诊断目前仅支持三人 Commander 对局": "The two-engine entry diagnostic currently supports only three-player Commander games.",
+  "Java 路径无法适配当前 Windows 编码，请选择标准 Java 运行环境": "The Java path is incompatible with the Windows system code page; select a standard Java runtime.",
+  "无法创建兼容当前 Windows 编码的 Java 临时路径": "Unable to create a temporary Java path compatible with the Windows system code page."
 }

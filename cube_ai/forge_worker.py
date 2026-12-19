@@ -32,8 +32,9 @@ class Worker:
         self.key=worker_key(config);self.busy=True;self.closed=False
         self.home=make_home(config,out)
         classes=(RUNTIME/'acceleration/classes').resolve()
+        from .java_launcher import argument
         self.command=[config['java'],f'-Xmx{config.get("heap_mib",2048)}m',*config.get('jvm_options',[]),'-Dfile.encoding=UTF-8','-Djava.awt.headless=true',
-            '-cp',os.pathsep.join([str(classes),*config.get('extra_classpath',[]),config['jar']]),'cube.worker.CubeWorker']
+            '-cp',os.pathsep.join(map(argument,[str(classes),*config.get('extra_classpath',[]),config['jar']])),'cube.worker.CubeWorker']
         self.process=subprocess.Popen(self.command,cwd=self.home,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,text=True,encoding='utf-8',errors='replace',bufsize=1,
             creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))

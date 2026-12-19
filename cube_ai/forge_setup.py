@@ -28,10 +28,12 @@ def download(url,path,checksum,progress):
     subprocess.run(args+[url,'--output',str(path)],check=True,timeout=2500)
     if sha256(path)!=checksum:raise ValueError('运行时 SHA256 不符；未执行或解压该文件')
 
+def escaped(path):
+    # Java Properties requires one escape per UTF-16 code unit, including surrogate pairs.
+    return json.dumps(path.as_posix(),ensure_ascii=True)[1:-1]
+
+
 def write_profile(home):
-    # Java Properties reads Unicode through escapes, including Chinese folder names.
-    def escaped(path):
-        return ''.join(c if ord(c)<128 else f'\\u{ord(c):04x}' for c in path.as_posix())
     profile = home/'forge.profile.properties'
     content = f'userDir={escaped(RUNTIME / "userdata")}\ncacheDir={escaped(RUNTIME / "cache")}\n'
     if not profile.exists() or profile.read_bytes() != content.encode('ascii'):
