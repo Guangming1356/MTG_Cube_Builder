@@ -18,6 +18,7 @@
     'Continue with ChatGPT':'使用 ChatGPT 继续'
   };
   const dynamicRules = [
+    [/^Painter’s Servant \+ Grindstone · 同时抓到 (\d+) 副 · 同时入组 (\d+) 副 · 单独入组 (\d+) 副。入组不代表实战中完成了组合。$/, (_,drafted,both,solo) => `Painter’s Servant + Grindstone · Drafted together: ${drafted} · Both in deck: ${both} · One in deck: ${solo}. Inclusion does not show that the combo resolved in a game.`],
     [/^可用于学习的对局 (\d+) · 轮抽桌 (\d+) · 牌池来源 (\d+)$/, (_,games,pods,pools) => `Eligible games: ${games} · Draft pods: ${pods} · Pool families: ${pools}`],
     [/^前四个完整周期的行动率 ([\d.]+)% · 玩家出场 (\d+)$/, (_,rate,players) => `Activity in the first four complete cycles: ${rate}% · Player appearances: ${players}`],
     [/^引擎不匹配 (\d+) · 牌池不匹配 (\d+) · 证据不一致 (\d+) · 周期不足 (\d+)$/, (_,engine,pool,evidence,cycles) => `Engine mismatch: ${engine} · Pool mismatch: ${pool} · Inconsistent evidence: ${evidence} · Too few cycles: ${cycles}`],

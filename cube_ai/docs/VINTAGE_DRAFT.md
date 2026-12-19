@@ -76,3 +76,43 @@ provide deck diagnostics and do not generate game labels.
 模型通过验证后，两套合规构筑各用相同种子轮抽八桌。只有预测前期行动率提高
 超过一个百分点，才考虑采用备选方案。该阈值是设计选择，效果仍需独立实战检验。
 单独轮抽只产生组牌评估，不会产生虚构的胜负样本。
+
+## Painter’s Servant and Grindstone / 双卡配合
+
+In Vintage drafts with combos enabled, the drafter gives the second piece
+a higher pick priority. The deck builder gives an isolated piece a lower
+priority, with no forced cuts or substitutions. The balanced curve policy
+also protects an assembled pair. A player can use either card in other
+strategies, so a single piece in a deck does not automatically indicate a
+bad pick. This adjustment only covers these two named cards.
+
+We compared the previous release with the new policy on the same 540-card
+reference, using eight players, three packs of fifteen and one pick per turn.
+The test used a single Python random stream per row of this table and the
+default quality policy. The second seed was reserved for a repeat check.
+
+| Seed | Pods | Decks | Both included, before → after | Only one included, before → after |
+| --- | ---: | ---: | ---: | ---: |
+| 32001 | 100 | 800 | 4 → 34 | 105 → 2 |
+| 20261220 | 300 | 2,400 | 19 → 94 | 325 → 5 |
+
+On the second seed, mean interaction count changed from 5.694 to 5.698 and
+the mean pick score from 3.4626 to 3.4612. The first seed with pick changes
+alone produced 28 complete pairs and 60 single pieces. Changing only deck
+selection produced five pairs and three single pieces.
+
+Six native games from three deliberately selected two-player drafts with
+both cards in a deck showed no game where both were cast. The two additional
+engine diagnostics used many copies of both cards to check whether Forge
+could activate the combination. It did so twice. The diagnostic decks were
+excluded from training. These checks cannot establish a win-rate improvement.
+
+仅在允许组合技的 Vintage 轮抽中，抓到一张后提高另一张的抓牌优先级。
+组牌时降低孤立组件的优先级，均衡费用策略也会保留已入组的组合。不会强制
+补牌或换牌。两张牌各自仍可服务于其他思路，本次调整只覆盖这一对。
+
+使用相同的 540 张参考牌池、八人、每人三包、每包十五张、每次抓一张。
+上表两列分别是两张同时入组和单独入组的套牌数。第二组 300 桌里，平均
+互动从 5.694 到 5.698，平均选牌评分从 3.4626 到 3.4612。另选三桌已经
+组齐组合的双人轮抽，交换先后手共六局，未观测到同局施放两张组件。两局
+高重复度的专用诊断确认引擎能够执行组合，未计入训练。上述结果不证明胜率提高。

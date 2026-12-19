@@ -211,7 +211,13 @@ print(json.dumps(dict(front_aliases=len(pairs),trace_names=len(trace_name_pairs(
         assert result['result']['mana_model']['stream_version']=='readiness-fork-1'
         assert result['result']['mana_model']['hands_per_deck']==40 and result['result']['mana_model']['cards_per_hand']==11
         assert all(d['deck_policy']=='balanced' for d in result['result']['examples'])
-        vintage=request(url+'api/vintage');vintage['spec']['players']=2
+        vintage=request(url+'api/vintage')
+        pair_job=request(url+'api/tasks',dict(operation='stress',cards=vintage['cards'],spec=vintage['spec'],trials=10))['job_id']
+        check=wait_until(lambda:(j if (j:=request(url+'api/job?id='+pair_job))['state'] in {'done','failed'} else None))
+        assert check['state']=='done',check.get('error')
+        pair=check['result']['mill_pair']
+        assert 0<pair['played_together']<=pair['drafted_together'] and pair['played_single']>=0,pair
+        vintage['spec']['players']=2
         classic_job=request(url+'api/tasks',dict(operation='forge',cards=vintage['cards'],spec=vintage['spec'],
             pods=1,games_per_pod=2,clock_seconds=60,pod_seeds=[9000],workers=1))['job_id']
         classic=wait_until(lambda:(j if (j:=request(url+'api/job?id='+classic_job))['state'] in {'done','failed'} else None),timeout=210)
@@ -246,7 +252,7 @@ print(json.dumps(dict(front_aliases=len(pairs),trace_names=len(trace_name_pairs(
                     lazy_solver_import=True,full_cube_generation=True,calibration_reference_validation=True,blocker_display_validation=True,
                     colorless_preference_validation=True,commander_mana_validation=True,paper_release_validation=True,
                     scoped_rules_validation=True,catalog_cache_format_validation=True,early_result_recording_validation=True,
-                    deck_policy_validation=True,entry_cost_validation=True,commander_selection_validation=True,mana_payment_validation=True,readiness_stream_validation=True,rules_scope_validation=True,classic_forge_validation=True,classic_learning_validation=True)
+                    deck_policy_validation=True,entry_cost_validation=True,commander_selection_validation=True,mana_payment_validation=True,readiness_stream_validation=True,rules_scope_validation=True,classic_forge_validation=True,classic_learning_validation=True,vintage_pair_validation=True)
         args.out.write_text(json.dumps(report,indent=2),encoding='utf8');print(json.dumps(report),flush=True)
     finally:
         if url:

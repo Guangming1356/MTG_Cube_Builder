@@ -9,7 +9,20 @@ from functools import lru_cache
 from pathlib import Path
 from .config import DATA
 
-VERSION='vintage-pick-prior-1'
+VERSION='vintage-pick-prior-2'
+MILL_PAIR = {'Grindstone':"Painter's Servant", "Painter's Servant":'Grindstone'}
+
+
+def mill_pair_enabled(spec):
+    return spec.mode=='classic' and spec.legality_format=='vintage' and spec.allow_infinite_combos
+
+
+def mill_pair_bonus(name, owned, *, drafting):
+    partner = MILL_PAIR.get(name)
+    if not partner:return 0.
+    if drafting:return 2.0 if partner in owned else -.38
+    return .85 if partner in owned else -.85
+
 PRIOR=DATA/'vintage_pick_prior.json'
 
 

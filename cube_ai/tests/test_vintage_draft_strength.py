@@ -46,3 +46,35 @@ def test_stress_results_explain_pick_prior_scope(fixture):
     result=stress_test(catalog,ref['cards'],spec,trials=5)
     assert result['draft_strength']['covered']==522
     assert '不是实战胜率' in result['draft_strength']['limitation']
+
+
+def test_vintage_pair_adjustments_require_opt_in(fixture):
+    from cube_ai.draft_strength import mill_pair_enabled,mill_pair_bonus
+    _,_,spec=fixture
+    assert mill_pair_enabled(spec)
+    for options in [dict(allow_infinite_combos=False),dict(legality_format='legacy')]:
+        assert not mill_pair_enabled(BuildSpec.from_dict({**spec.to_dict(),**options}))
+    assert not mill_pair_enabled(BuildSpec(allow_infinite_combos=True))
+    assert mill_pair_bonus('Grindstone',set(),drafting=True)<0
+    assert mill_pair_bonus('Grindstone',{"Painter's Servant"},drafting=True)>0
+    assert mill_pair_bonus('Black Lotus',{'Grindstone'},drafting=False)==0
+
+
+@pytest.mark.parametrize('policy',['quality','balanced'])
+def test_real_vintage_pod_keeps_pair_from_own_picks(fixture,policy):
+    from cube_ai.draft import draft_pod
+    catalog,ref,original=fixture
+    spec=BuildSpec.from_dict({**original.to_dict(),'players':2,'deck_policy':policy})
+    pod=draft_pod(catalog,ref['cards'],spec,random.Random(31033))
+    pair={"Painter's Servant",'Grindstone'}
+    deck=next(d for d in pod['decks'] if pair<=set(d['drafted']))
+    assert pair<=set(deck['spells']) and set(deck['spells'])<=set(deck['drafted'])
+    assert len(deck['spells'])+len(deck['lands'])+sum(deck['basics'].values())==40
+
+
+def test_pair_reporting_uses_actual_main_decks(fixture):
+    catalog,ref,spec=fixture
+    report=stress_test(catalog,ref['cards'],spec,trials=10)
+    assert report['mill_pair']==dict(drafted_together=7,played_together=7,played_single=0)
+    no_combo=BuildSpec.from_dict({**spec.to_dict(),'allow_infinite_combos':False})
+    assert stress_test(catalog,ref['cards'],no_combo,trials=5)['mill_pair'] is None

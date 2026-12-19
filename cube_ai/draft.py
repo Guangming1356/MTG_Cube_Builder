@@ -9,7 +9,7 @@ from .brackets import DeckRules, card_reasons, deck_report
 from .commander_rules import automatic as automatic_commander,messages as commander_messages
 from .mana import affordable,_affordable_masks,land_fixing_colors,land_source_mask,readiness_assumptions,MODEL_VERSION
 from .casting_costs import curve_value,mana_cost as casting_mana_cost,VERSION as CASTING_VERSION
-from .draft_strength import draft_score,report as draft_strength_report
+from .draft_strength import draft_score,report as draft_strength_report,mill_pair_enabled,mill_pair_bonus,MILL_PAIR
 
 READINESS_STREAM='readiness-fork-1'
 OPENING_SAMPLER='ordered-prefix-11-v1'
@@ -129,6 +129,7 @@ def draft_pod(catalog,rows,spec,rng,preferred_guilds=None,readiness_hands=40,_pa
     if len(preferred)!=spec.players or any(g not in GUILDS for g in preferred):raise ValueError('轮抓偏好色组必须与玩家数相同且均为有效双色')
     bucket_counts=[Counter() for _ in pools];land_counts=[0 for _ in pools];have_commanders=[False for _ in pools]
     themes_by_seat=[set(spec.pair_themes.get(g,[])) for g in preferred]
+    pair_picks=[set() for _ in pools] if mill_pair_enabled(spec) else None
     for rd in range(spec.rounds):
         current=packs[rd*spec.players:(rd+1)*spec.players]
         steps=spec.players if spec.discard_after_pass else math.ceil(spec.pack_size/spec.pick_count)
@@ -149,8 +150,10 @@ def draft_pod(catalog,rows,spec,rng,preferred_guilds=None,readiness_hands=40,_pa
                         themes=themes_by_seat[seat]
                         signal=.18*len(themes & set(c["enablers"]+c["payoffs"]))
                         cmd=1.8 if spec.mode=="commander" and not have_cmd and automatic_commander(c,spec) and c["identity"]==g else 0
-                        return draft_score(c,spec)+signal+cmd+(1.4 if fits else -2.5)-.1*bucket_counts[seat][c['bucket']]
+                        pair=mill_pair_bonus(c['name'],pair_picks[seat],drafting=True) if pair_picks is not None else 0.
+                        return draft_score(c,spec)+signal+cmd+pair+(1.4 if fits else -2.5)-.1*bucket_counts[seat][c['bucket']]
                     card=max(pack,key=grade);pack.remove(card);pool.append(card)
+                    if pair_picks is not None and card['name'] in MILL_PAIR:pair_picks[seat].add(card['name'])
                     selected=catalog.cards[card['name']];bucket_counts[seat][selected['bucket']]+=1
                     land_counts[seat]+=card['role']=='Land'
                     have_commanders[seat]|=bool(automatic_commander(selected,spec) and selected['identity']==g)
@@ -176,7 +179,11 @@ def build_deck(catalog,names,spec,rng,guild,seat=0,*,readiness_hands=40,_rules=N
         spells=[r["name"] for r in pool if catalog.cards[r["name"]]["kind"]!="land"
             and spell_fits_deck(catalog.cards[r["name"]],identity,spec.mode)
             and (not commander or r["name"]!=commander["name"])]
-        spells.sort(key=lambda n:(-draft_score(catalog.cards[n],spec),curve_value(catalog.cards[n]),n))
+        if mill_pair_enabled(spec):
+            owned=set(spells)
+            spells.sort(key=lambda n:(-draft_score(catalog.cards[n],spec)-mill_pair_bonus(n,owned,drafting=False),
+                                      curve_value(catalog.cards[n]),n))
+        else:spells.sort(key=lambda n:(-draft_score(catalog.cards[n],spec),curve_value(catalog.cards[n]),n))
         spells=rules.select([commander['name']] if commander else [],spells)
         # Free basic lands are unlimited. Land count is a deck-building decision,
         # not a requirement that 37 drafted spells must be available.
@@ -240,6 +247,9 @@ def stress_test(catalog,rows,spec,trials=100,progress=lambda x:None):
     groups={g:dict(decks=0,buildable=0,ready=Counter()) for g in GUILDS}
     total_decks=valid_count=bracket_violations=max_deck_gc=incomplete_packages=0
     external_count=external_removal=external_classified=external_interactions=0
+    mill_pair=None
+    if mill_pair_enabled(spec) and MILL_PAIR.keys() <= {r['name'] for r in rows}:
+        mill_pair=dict(drafted_together=0,played_together=0,played_single=0)
     for trial in range(trials):
         pod=draft_pod(catalog,rows,spec,rng)
         if first_packs is None:first_packs=pod["packs"]
@@ -248,6 +258,11 @@ def stress_test(catalog,rows,spec,trials=100,progress=lambda x:None):
             group=groups[deck['guild']];group['decks']+=1
             if not deck['buildable']:continue
             valid_count+=1;group['buildable']+=1
+            if mill_pair is not None:
+                included=sum(n in deck['spells'] for n in MILL_PAIR)
+                mill_pair['drafted_together']+=all(n in deck['drafted'] for n in MILL_PAIR)
+                mill_pair['played_together']+=included==2
+                mill_pair['played_single']+=included==1
             for turn in range(1,5):group['ready'][str(turn)]+=deck['ready']['ready_by_turn'][str(turn)]
             bracket=deck['bracket'];bracket_violations+=bool(bracket and bracket['violations'])
             if bracket:max_deck_gc=max(max_deck_gc,len(bracket['game_changers']))
@@ -273,7 +288,7 @@ def stress_test(catalog,rows,spec,trials=100,progress=lambda x:None):
                 examples=examples,packs=first_packs,seed=spec.seed,draft_strength=draft_strength_report(rows,spec),
                 mana_model=dict(version=MODEL_VERSION,starting_life=40 if spec.mode=='commander' else 20,assumptions=readiness_assumptions(40 if spec.mode=='commander' else 20),
                     stream_version=READINESS_STREAM,sampling_version=OPENING_SAMPLER,hands_per_deck=40,cards_per_hand=11,casting_version=CASTING_VERSION),
-                component_check=dict(decks=valid_count,decks_with_incomplete_packages=incomplete_packages,
+                mill_pair=mill_pair,component_check=dict(decks=valid_count,decks_with_incomplete_packages=incomplete_packages,
                     note='实际入组牌的组件提示，不等于死牌率。'),
                 external_evaluation=dict(source='mtg-draft',decks=external_count,
                     mean_removal_power=round(external_removal/external_count,3) if external_count else None,

@@ -6,7 +6,7 @@ from .brackets import DeckRules,deck_report,is_gc
 from .design import deck_design_report,package_roles
 from .draft import opening_test,spell_fits_deck
 from .casting_costs import curve_value
-from .draft_strength import draft_score
+from .draft_strength import draft_score,mill_pair_enabled,MILL_PAIR
 
 VARIANTS={
     'conservative':dict(low=10,high=8,swaps=4),
@@ -47,9 +47,13 @@ def revise(catalog,deck,spec,variant='balanced',*,evaluate=True,_rules=None):
         if all(package_counts[package+':'+key]>0 for key in keys):
             for key in keys:floors[package+':'+key]=max(0,1-commander_roles.get(package+':'+key,0))
     gc=sum(is_gc(cards[name]) for name in prefix+selected)
+    check_pair=mill_pair_enabled(spec)
     changes=[]
     def exchange(incoming,outgoing):
         nonlocal gc
+        if check_pair and ((outgoing in MILL_PAIR and MILL_PAIR[outgoing] in selected) or
+                           (incoming in MILL_PAIR and MILL_PAIR[incoming] not in selected)):
+            return False
         if options.get('preserve_finishers') and cards[outgoing]['finisher']:return False
         add=vectors[incoming];remove=vectors[outgoing]
         if draft_score(cards[incoming],spec)<draft_score(cards[outgoing],spec)-.75:return False

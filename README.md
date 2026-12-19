@@ -14,6 +14,8 @@
 
 0.2.31 为 Vintage 等传统轮抽增加独立的实战学习。每批新对局结束后自动检查，报告中可选择“更新传统轮抽模型”重新核验。只有通过独立验证的模型才能参与构筑。单独轮抽会评估牌组，不产生实战样本。
 
+0.2.32 在允许组合技的 Vintage 轮抽中增加 Painter’s Servant 和 Grindstone 的配合判断。轮抽报告分别统计同时抓到、同时入组和单独入组的次数。[查看固定种子对照与局限](cube_ai/docs/VINTAGE_DRAFT.md)。
+
 ## 普通玩家从这里开始
 
 1. 打开 [最新版本下载](https://github.com/Guangming1356/MTG_Cube_Builder/releases/latest)。

@@ -1,13 +1,15 @@
-## 0.2.31 — Learning from draft games
+## 0.2.32 — Vintage combo drafting
 
-- Vintage and other traditional draft formats now check new two-player Forge games automatically. Commander training stays separate.
-- The report shows eligible games, distinct draft pods, pool families, early activity and excluded records. Switch between English and Chinese in the app.
-- A validated model can compare two legal builds across matched drafts. With limited evidence the app keeps its previous scoring. A standalone draft still gives a deck assessment.
-- Windows x64 users can extract the ZIP and double-click **启动Cube助手.exe**. New installations start in English.
+With combos enabled, Vintage drafters now look for the second piece of Painter’s Servant and Grindstone. The deck builder lowers the priority of a lone piece. Draft reports show how often both cards were drafted and included.
 
-## 传统轮抽实战学习
+In a repeat check of 300 eight-player drafts, 94 of 2,400 decks included both pieces, up from 19. Decks with just one piece fell from 325 to 5. These counts measure assembly only. The six selected games did not show both cards cast together. See [methods and limitations](https://github.com/Guangming1356/MTG_Cube_Builder/blob/v2026.12.20-r2/cube_ai/docs/VINTAGE_DRAFT.md).
 
-- Vintage 等传统赛制分别学习，每批新增两人实战后自动检查，与 Commander 数据隔离。
-- 中英文报告展示有效对局、独立轮抽桌、牌池来源、前期行动率和排除原因。
-- 通过验证的模型可用相同种子轮抽比较两套合规方案。样本不足时沿用原评分。单独轮抽仍会评估组好的套牌。
-- 解压 Windows x64 便携包，双击 **启动Cube助手.exe**。新安装默认英语，可切换中文。
+Extract the Windows x64 ZIP and double-click **启动Cube助手.exe**. English is the default for new installations.
+
+## Vintage 双卡配合
+
+允许组合技时，Vintage 自动轮抽会优先补齐 Painter’s Servant 和 Grindstone，组牌会降低孤立组件的优先级。轮抽报告增加抓到和实际入组的统计。
+
+另换种子复测 300 桌，共 2,400 副牌。同时入组从 19 副增加到 94 副，单独入组从 325 副减少到 5 副。另选的六局实战里没有出现两张牌都施放的情况，尚无法据此判断胜率变化。
+
+解压 Windows x64 便携包，双击 **启动Cube助手.exe**。新安装默认英语，可切换中文。
