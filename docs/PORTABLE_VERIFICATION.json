@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "application_version": "0.2.32",
+  "application_version": "0.2.33",
   "cards": 31123,
   "offline_ai": true,
   "forge_available": true,
@@ -37,5 +37,6 @@
   "rules_scope_validation": true,
   "classic_forge_validation": true,
   "classic_learning_validation": true,
-  "vintage_pair_validation": true
+  "vintage_pair_validation": true,
+  "subtype_validation": true
 }
