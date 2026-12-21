@@ -21,7 +21,7 @@ const oldLock=lock;
 lock=value=>{oldLock(value);window.updateHome();};
 $('home-library').onchange=window.updateHome;
 window.updateQuickMode=(reset=true)=>{
-  const mode=$('quick-mode').value,edh=mode==='commander',vintage=mode==='vintage';$('quick-power-controls').hidden=!edh;$('quick-build').textContent=vintage?'打开官方 Vintage Cube':'生成我的 Cube';
+  const mode=$('quick-mode').value,edh=mode==='commander',vintage=mode==='vintage';$('quick-power-controls').hidden=!edh;$('quick-variety-label').hidden=vintage;$('quick-build').textContent=vintage?'打开官方 Vintage Cube':'生成我的 Cube';
   if(reset){$('quick-deck-policy').value=edh?'balanced':'quality';$('quick-name').value=edh?'我的三人 EDH Cube':vintage?'MTGO Vintage Cube':'我的传统 Cube';}
   $('quick-rules').textContent=edh?'三人每包 15 张，每人取 2 张，传过三人后弃 9 张；每人抓 60 张。选入任意张，再加基本地，组至少 60 张含指挥官的牌组。':'传统轮抓：8 人，每人 3 包 15 张，每次取 1 张；从抓到的牌中组 40 张牌组，基本地不限。';
 };
@@ -76,7 +76,7 @@ onCubeReady(()=>{$('quick-build').disabled=false;window.updateHome();});
   }catch(error){$('design-cases').textContent='设计资料暂时无法读取，请重新打开入口。';}
 })();
 
-function quickPowerSpec(){const deck_policy=$('quick-deck-policy').value;if($('quick-mode').value!=='commander')return {bracket:null,deck_policy};const bracket=Number($('quick-bracket').value);return {bracket,deck_policy,power_tuning:$('quick-power').value,exclude_game_changers:bracket<=2};}
+function quickPowerSpec(){const varied_play=$('quick-mode').value!=='vintage'&&$('quick-variety').value==='varied';const deck_policy=$('quick-deck-policy').value;if($('quick-mode').value!=='commander')return {bracket:null,deck_policy,varied_play};const bracket=Number($('quick-bracket').value);return {bracket,deck_policy,varied_play,power_tuning:$('quick-power').value,exclude_game_changers:bracket<=2};}
 function bracketNote(value){const p=statusInfo?.brackets?.profiles.find(p=>p.bracket===Number(value));return p?`${p.description} 每副牌 Game Changers：${p.deck_gc??'不限'}。${p.own_turns?`官方体验预期：通常至少经历 ${p.own_turns} 个自己的回合才进入胜负阶段；这是对局预期，不能据此认证轮抓牌组。`:'竞技意图与环境适配需要额外验证。'}`:'保留自定义参数，不按官方 Bracket 目标认证。';}
 window.updateBracketControls=()=>{const b=Number($('bracket').value),low=b>0&&b<=3;$('bracket-controls').hidden=$('mode').value!=='commander';$('bracket-note').textContent=bracketNote($('bracket').value);['allow_extra_turns','allow_infinite_combos','allow_mass_land_destruction'].forEach(id=>$(id).disabled=working||low);$('exclude_game_changers').disabled=working||(b===1||b===2);$('cube_gc_limit').disabled=working||(b===1||b===2);};
 $('bracket').onchange=()=>{const b=Number($('bracket').value);$('exclude_game_changers').checked=b===1||b===2;$('cube_gc_limit').value='';if(b>0&&b<=3)['allow_extra_turns','allow_infinite_combos','allow_mass_land_destruction'].forEach(id=>$(id).checked=false);window.updateBracketControls();};

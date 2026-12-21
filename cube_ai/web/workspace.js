@@ -4,7 +4,7 @@ const workspaceStorageKey=()=>statusInfo?.workspace_id?workspaceKey+':'+statusIn
 let workspaceRestored=false,cardPage=1,cardQueryTimer;
 const roleLabels={Commander:'指挥官',Main:'主牌',Land:'地牌'};
 let workspaceEditRevision=0,workspaceSaveTimer,lastWorkspaceSnapshot='',recoverableWorkspaceCube=null;
-const workspaceExtraFields=['quick-mode','quick-name','quick-bracket','quick-power','quick-deck-policy',
+const workspaceExtraFields=['quick-mode','quick-name','quick-bracket','quick-power','quick-variety','quick-deck-policy',
   'trials','forge-pods','forge-games','forge-clock','forge-workers',
   'optimization-profile','optimization-swaps','optimization-workers','optimization-search','optimization-scoring',
   'calibration-mode','calibration-goal','deck-study-variant','deck-study-pods','deck-study-workers','deck-study-clock'];

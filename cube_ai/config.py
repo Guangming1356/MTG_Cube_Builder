@@ -26,6 +26,7 @@ class BuildSpec:
     commanders: int = 90
     lands: int = 70
     seed: int = 42
+    varied_play: bool = False
     avoid_tribal: bool = True
     exclude_game_changers: bool = True
     allow_fast_mana: bool = False
@@ -88,7 +89,7 @@ class BuildSpec:
         if not isinstance(self.name,str) or not self.name.strip():raise ValueError("name 必须是非空字符串")
         for key in ["size","commanders","lands","seed","players","rounds","pack_size","pick_count"]:
             if type(getattr(self,key)) is not int:raise ValueError(key+" 必须是整数")
-        for key in ["avoid_tribal","exclude_game_changers","allow_fast_mana","allow_infinite_combos","allow_mass_land_destruction","allow_colorless_costs","allow_setup_commanders","discard_after_pass"]:
+        for key in ["varied_play","avoid_tribal","exclude_game_changers","allow_fast_mana","allow_infinite_combos","allow_mass_land_destruction","allow_colorless_costs","allow_setup_commanders","discard_after_pass"]:
             if type(getattr(self,key)) is not bool:raise ValueError(key+" 必须为 true/false")
         for key in ["exclude","pins","sets"]:
             if not isinstance(getattr(self,key),list) or any(not isinstance(n,str) for n in getattr(self,key)):

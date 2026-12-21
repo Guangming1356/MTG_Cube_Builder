@@ -8,7 +8,7 @@ import re
 from functools import lru_cache
 from .config import ROOT, GUILDS
 
-VERSION = 'cube-design-1.0'
+VERSION = 'cube-design-1.1'
 PACKAGE_LABELS = {
     'sacrifice': {'fodder':'牺牲材料','outlet':'牺牲出口','reward':'死亡回报'},
     'reanimator': {'entry':'送入坟场','return':'返场咒语','target':'大型返场目标'},
@@ -40,6 +40,28 @@ def design_bonus(card,spec,*,available=None):
     bridge=.02*min(2,max(0,len(themes & available)-1)) if independent else 0
     return ref+bridge
 
+# Match the event, not the rest of the ability. In particular, "Soldier",
+# "ingredient" and "roll a die" can all occur after unrelated triggers.
+_DEATH_EVENT = re.compile(
+    r"\bwhenever (?P<event>(?:a nontoken, |[^.,\n]+, [^.,\n]+ or another )?[^.,\n]*?\b(?:creatures?|permanents?)\b(?! cards?\b)[^.,\n]*?"
+    r"\b(?:dies?|(?:is|are) put into (?:a graveyard|graveyards))\b)"
+)
+_OPPONENT_ONLY = re.compile(r"\b(?:an opponent controls|(?:your )?opponents control)\b")
+_SACRIFICE_EVENT = re.compile(
+    r"\bwhenever (?:you sacrifice|a player sacrifices) (?:a |another |one or more )?(?:creatures?|permanents?)\b"
+)
+
+def _sacrifice_reward(text, *, dedicated=False):
+    if _SACRIFICE_EVENT.search(text):
+        return True
+    for match in _DEATH_EVENT.finditer(text):
+        event = match['event']
+        if dedicated and event.startswith('equipped creature dies'):
+            continue
+        if not _OPPONENT_ONLY.search(event) or 'you control or ' in event:
+            return True
+    return False
+
 def package_roles(card):
     return _package_roles(card.get('text','').lower(),bool(card.get('creature',False)),card.get('mv',0))
 
@@ -51,8 +73,7 @@ def _package_roles(t,creature,mv):
     reusable=bool(re.search(r'return [^.\n]*from your graveyard to (?:the battlefield|your hand)',t))
     outlet=bool(re.search(r'sacrifice (?:another |a |an |one or more )?creatures?[^.\n:]{0,100}:',t)
         or re.search(r'you may sacrifice (?:another |a |an )?creature',t))
-    reward=bool(re.search(r'whenever [^.\n]*(?:creature|permanent)[^.\n]*(?:dies|die|is put into a graveyard)',t)
-        or re.search(r'whenever you sacrifice (?:a |another |one or more )?(?:creature|permanent)',t))
+    reward=_sacrifice_reward(t)
     entry=bool(re.search(r'\b(?:mill|discard)\b',t))
     returning=bool(re.search(r'return [^.\n]*creature cards?[^.\n]*from [^.\n]*graveyard[^.\n]*to the battlefield',t)
         or re.search(r'put [^.\n]*creature cards?[^.\n]*from [^.\n]*graveyard[^.\n]*onto the battlefield',t))
@@ -72,6 +93,11 @@ def package_report(cards,themes=None):
         # reward / reanimation cards activate the diagnostic even without a preset.
         payoff_key='reward' if package=='sacrifice' else 'return'
         active=package in tags or components[payoff_key]['count']>0
+        if package=='sacrifice' and active and package not in tags and not components['outlet']['count']:
+            # Equipment also benefits from regular combat. Keep its synergy in
+            # scoring without prescribing an outlet on its own.
+            active=any(_sacrifice_reward(c.get('text','').lower(),dedicated=True)
+                       for c in cards if package_roles(c)['sacrifice']['reward'])
         missing=[key for key,v in components.items() if not v['count']] if active else []
         reports[package]=dict(active=active,components=components,missing=missing,
             status='需检查配合' if missing else '识别到完整组件' if active else '未指定此思路')

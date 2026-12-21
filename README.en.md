@@ -32,3 +32,7 @@ The model estimates early activity, spell frequency and whether a finisher was c
 In Vintage drafts with combos enabled, the draft report tracks Painter’s Servant and Grindstone. It shows how often both were drafted together, both made the deck, or only one was included. These counts describe deck construction. They do not establish how often a combo resolves during play.
 
 Version 0.2.33 corrects creature type checks for Forest searches, time counters and negative type restrictions. Narrow equipment requirements are still filtered separately. Background learning can now use compatible games from other pools. The feature version changed, so older models must be trained and validated again. Saved matches remain intact.
+
+Version 0.2.34 checks whose creatures actually die before suggesting a sacrifice outlet. Equipment alone no longer triggers that warning. Explicit sacrifice themes still get a full component check.
+
+The quick builder now starts on **Variety**. It favors cards with multiple uses and early picks that keep two color pairs open. See **Draft options** in the audit for sample paths. Switch to **Classic** for more consistent card choices. Saved recipes without a style keep Classic. The official Vintage list stays fixed.

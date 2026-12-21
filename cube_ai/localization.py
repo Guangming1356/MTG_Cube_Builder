@@ -73,6 +73,9 @@ def audit_report_english(result):
             f"Project main-deck mean: {b['main_mean']}; band: {b['project_mean_band']}; high-rated main-deck cards: {b['high_quality_main']}/{b['project_high_quality_limit']}.",
             f"Cube Game Changers: {len(b['game_changers'])}/{b['cube_gc_limit']}; official deck limit: {limit if limit is not None else 'unlimited'} (including commander and lands).",
             translate_text(b['limitation']),'','Official sources:',*['- '+url for url in b['sources']]])
+    if audit.get('variety'):
+        from .variety import report_lines
+        lines.extend(report_lines(audit['variety'],english=True))
     if audit.get('design'):
         d=audit['design'];lines.extend(['','## Design checks','',
             f"Policy: {d['version']}; research: {d['study_version']}; cards appearing in comparable reference Cubes: {d['reference_count']}.",

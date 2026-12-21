@@ -38,6 +38,30 @@ def test_component_check_uses_actual_selected_deck():
     c={'name':'Treasure test','text':'Create two Treasure tokens.','creature':False,'mv':2}
     assert package_report([catalog.cards['Blood Artist'],c])['sacrifice']['components']['fodder']['count']==0
 
+def test_death_rewards_use_trigger_event_and_controller():
+    cards=Catalog().cards
+    for name in ['Communal Brewing','Third Path Iconoclast','Strength-Testing Hammer',
+                 'Spiteful Banditry','Revel in Riches','Taeko, the Patient Avalanche',
+                 'Dennick, Pious Apprentice // Dennick, Pious Apparition']:
+        report=package_report([cards[name]])['sacrifice']
+        assert not report['components']['reward']['count'],name
+        assert not report['missing'],name
+    for name in ['Blood Artist','The Meathook Massacre','Grave Pact',"Valkyrie's Call",
+                 'Death Tyrant','Mayhem Devil','Minotaur, Roxxon CEO']:
+        assert 'outlet' in package_report([cards[name]])['sacrifice']['missing'],name
+    sacrifice={'name':'Plural','text':'Whenever you sacrifice one or more creatures, draw a card.'}
+    assert package_report([sacrifice])['sacrifice']['active']
+
+def test_equipment_alone_does_not_require_sacrifice_support():
+    cards=Catalog().cards
+    deck=[cards['Skullclamp'],cards['Bitterblossom']]
+    result=package_report(deck)['sacrifice']
+    assert not result['missing'] and result['components']['reward']['count']==1
+    assert package_report(deck,['sacrifice'])['sacrifice']['missing']==['outlet']
+    assert package_report(deck+[cards['Blood Artist']])['sacrifice']['missing']==['outlet']
+    result=package_report(deck+[cards['Viscera Seer']])['sacrifice']
+    assert result['active'] and not result['missing']
+
 def test_health_rejects_other_project_and_foreign_web_app():
     class Response:
         def __init__(self,value):self.value=value

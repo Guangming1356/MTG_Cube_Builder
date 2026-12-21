@@ -108,12 +108,16 @@ def build(catalog, spec, previous=None, progress=lambda x:None, store=None):
         raise ValueError("锁定牌超过 Cube Game Changer 数量预算")
     eligible=[c for c in catalog.cards.values() if not exclusion_reasons(c,spec,power=power)]
     design_themes={identity:applicable_themes(identity,spec) for identity in {c['identity'] for c in eligible}}
+    from .variety import variety_bonus
+    variety={}
+    if spec.varied_play:
+        variety={c['name']:variety_bonus(c,spec) for c in eligible if c['kind']!='land'}
     preferred={r["name"] for r in previous or []}
     def score(c, role="Main"):
         themes=spec.pair_themes.get(c["identity"], [])
         synergy=.1*min(3,theme_fit(c,themes))
         bonus=2.0 if c["name"] in preferred else 0
-        return c["quality"] + synergy + learned(c) + design_bonus(c,spec,available=design_themes[c["identity"]]) + bonus + score_adjustment(c,spec,role,power=power)
+        return c["quality"] + synergy + variety.get(c["name"],0) + learned(c) + design_bonus(c,spec,available=design_themes[c["identity"]]) + bonus + score_adjustment(c,spec,role,power=power)
 
     selected=[];seen=set(); remaining_pins=set(pins)
     def gc_room(c,chosen=()):
@@ -361,7 +365,8 @@ def audit(catalog,rows,spec,unresolved=None,strict=False):
     if spec.lands and fixing:
         values=[fixing[c] for c in "WUBRG"]
         if max(values)-min(values)>4:issue("warning","fixing","各色修色地来源差超过 4")
-    return dict(total=len(rows),roles=dict(roles),main_colors=dict(colors),curve=dict(curve),casting_costs=casting_cost_report(main),
+    from .variety import variety_report
+    return dict(variety=variety_report(main,spec),total=len(rows),roles=dict(roles),main_colors=dict(colors),curve=dict(curve),casting_costs=casting_cost_report(main),
         role_counts=role_counts,density_targets=density_minima(spec,spec.size-spec.commanders-spec.lands),quality_by_group=mean,pairs=pairs,fixing=dict(fixing),
         eligible_commanders=sum(c["commander"] for c in cards),automatic_commanders=sum(automatic_commander(c,spec) for c in cards),issues=issues,
         hard_errors=sum(i["severity"]=="error" for i in issues),snapshot=catalog.snapshot,
@@ -392,6 +397,9 @@ def export_run(catalog,result):
             f"Cube Game Changers {len(b['game_changers'])}/{b['cube_gc_limit']}；实际每副牌的官方上限：{b['official_deck_gc_limit'] if b['official_deck_gc_limit'] is not None else '不限'}（含指挥官与地）。",
             b['limitation'],'','官方来源：',*['- '+url for url in b['sources']]])
     if not a["issues"]:lines.append("未发现当前检查器覆盖的约束问题。")
+    if a.get('variety'):
+        from .variety import report_lines
+        lines.extend(report_lines(a['variety'],english=False))
     if 'design' in a:
         d=a['design'];lines.extend(['','## 有来源的设计检查','',
             f"策略 {d['version']}；资料 {d['study_version']}；同玩法参考牌 {d['reference_count']} 张。",'',d['limitation'],''])
