@@ -93,3 +93,59 @@ def test_classic_policy_keeps_40_cards_and_the_same_draft(fixture):
         assert old['drafted']==deck['drafted'] and old['lands']==deck['lands']
         assert deck['commander'] is None and deck['deck_policy']=='balanced'
         assert len(deck['spells'])+len(deck['lands'])+sum(deck['basics'].values())==40
+
+
+def test_variety_usage_counts_actual_selected_commanders_and_role_gaps(fixture):
+    from collections import Counter
+    catalog,rows=fixture
+    spec=BuildSpec.from_dict({'bracket':3,'varied_play':True,'deck_policy':'balanced'})
+    result=stress_test(catalog,rows,spec,trials=5)
+    rng=random.Random(spec.seed)
+    decks=[d for _ in range(5) for d in draft_pod(catalog,rows,spec,rng)['decks'] if d['buildable']]
+    counts=Counter(d['commander'] for d in decks)
+    assert result['commander_usage']==dict(distinct=len(counts),decks=len(decks),
+        most_used=[dict(name=n,decks=v) for n,v in counts.most_common(5)])
+    for role in ['finisher','wipe']:
+        missing=sum(not any(catalog.cards[n][role] for n in d['spells']+[d['commander']]) for d in decks)
+        assert result['role_gaps']['no_'+role]==missing
+    assert all(not d['bracket']['violations'] for d in decks)
+    assert len(decks)==15
+
+
+def test_variety_only_changes_commander_construction_after_drafting(fixture):
+    catalog,rows=fixture
+    spec=BuildSpec.from_dict({'bracket':3,'varied_play':True,'deck_policy':'balanced'})
+    changes=0
+    for seed in range(30):
+        rng=random.Random(seed)
+        a=draft_pod(catalog,rows,replace(spec,varied_play=False),rng,readiness_hands=0)
+        other=random.Random(seed)
+        b=draft_pod(catalog,rows,spec,other,readiness_hands=0)
+        assert a['packs']==b['packs'] and rng.getstate()==other.getstate()
+        for original,tuned in zip(a['decks'],b['decks']):
+            assert all(original[k]==tuned[k] for k in ['drafted','identity','land_count'])
+            assert tuned['commander'] in tuned['drafted'] and not tuned['bracket']['violations']
+            assert len(tuned['spells'])+tuned['land_count']==59
+            assert set(tuned['spells'])<=set(tuned['drafted'])
+            changes+=original['commander']!=tuned['commander']
+            for role,floor in [('finisher',5),('wipe',1)]:
+                cards=set(tuned['spells'])
+                for swap in reversed(tuned['deck_policy_changes']):
+                    cards.remove(swap['add'])
+                    cards.add(swap['remove'])
+                before=sum(catalog.cards[n][role] for n in cards)
+                after=sum(catalog.cards[n][role] for n in tuned['spells'])
+                assert after>=min(floor,before)
+    assert changes>0
+
+
+def test_classic_never_selects_commander_in_variety(fixture):
+    catalog,rows=fixture
+    from cube_ai.vintage_data import reference
+    vintage=reference(catalog)
+    rows=vintage['cards']
+    spec=BuildSpec.from_dict(dict(vintage['spec'],varied_play=True,deck_policy='balanced'))
+    assert stress_test(catalog,rows,spec,5)['commander_usage'] is None
+    for seed in range(3):
+        assert draft_pod(catalog,rows,spec,random.Random(seed))==draft_pod(
+            catalog,rows,replace(spec,varied_play=False),random.Random(seed))

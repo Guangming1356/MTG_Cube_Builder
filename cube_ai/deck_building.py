@@ -18,7 +18,7 @@ VARIANTS={
 
 def roles(card):
     result={key:int(bool(card[key])) for key in ['creature','interaction','draw','finisher']}
-    result.update(low=int(curve_value(card)<=2),high=int(curve_value(card)>=6))
+    result.update(wipe=int(bool(card.get('wipe'))),low=int(curve_value(card)<=2),high=int(curve_value(card)>=6))
     packages=package_roles(card)
     for package,values in packages.items():
         for key,value in values.items():result[package+':'+key]=int(bool(value))
@@ -29,6 +29,8 @@ def revise(catalog,deck,spec,variant='balanced',*,evaluate=True,_rules=None):
     rules=(_rules or DeckRules(catalog,spec)).ensure_scope(catalog,spec)
     if not deck['buildable']:return dict(deck)
     options=VARIANTS[variant];cards=catalog.cards
+    if spec.mode=='commander' and spec.varied_play and variant=='balanced':
+        options=dict(options,low=14,finisher_floor=5,wipe_floor=1)
     selected=list(deck['spells']);commander=deck.get('commander');power=rules.power
     prefix=([commander] if commander else [])+deck['lands']
     candidates=[name for name in deck['drafted'] if name not in prefix and cards[name]['kind']!='land'
@@ -39,7 +41,9 @@ def revise(catalog,deck,spec,variant='balanced',*,evaluate=True,_rules=None):
     for name in selected:counts.update(vectors[name])
     # Never trade away baseline supply below these floors. Package components
     # also count the always-available commander, as the existing design audit does.
-    floors={key:min(counts[key],target) for key,target in [('creature',12),('interaction',6),('draw',4),('finisher',2)]}
+    targets=dict(creature=12,interaction=6,draw=4,finisher=options.get('finisher_floor',2),
+                 wipe=options.get('wipe_floor',0))
+    floors={key:min(counts[key],target) for key,target in targets.items()}
     package_counts=Counter(counts)
     commander_roles=roles(cards[commander]) if commander else {}
     if commander:package_counts.update(commander_roles)

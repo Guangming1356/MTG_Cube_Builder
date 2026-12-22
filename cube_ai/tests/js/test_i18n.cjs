@@ -19,7 +19,9 @@ const dynamic = text('找到 7 张牌：颜色身份 WU');
 const metric = text('当前最低要求：互动 45 张 · 扫场 9 张 · 终结 22 张。');
 const learning = text('可用于学习的对局 10 · 轮抽桌 2 · 牌池来源 1');
 const pair = text('Painter’s Servant + Grindstone · 同时抓到 7 副 · 同时入组 6 副 · 单独入组 1 副。入组不代表实战中完成了组合。');
-const root = new Element('HTML', [new Element('DIV',[pair]),new Element('DIV',[learning]),new Element('DIV', [content]), new Element('DIV', [dynamic]), new Element('DIV', [metric]), option, report]);
+const usage = text('实际选用 86 位指挥官 · 最常用的前五位占 56 / 300 副');
+const gaps = text('组好的 300 副牌中，15 副没有扫场，0 副没有终结手段。按牌张标签估计。');
+const root = new Element('HTML', [new Element('SUMMARY',[usage]),new Element('P',[gaps]),new Element('DIV',[pair]),new Element('DIV',[learning]),new Element('DIV', [content]), new Element('DIV', [dynamic]), new Element('DIV', [metric]), option, report]);
 const selector = new Element('SELECT');
 const preview = new Element('DIV');
 let observer;
@@ -30,6 +32,8 @@ const context = {document: {documentElement: root, getElementById: id => id === 
 vm.runInNewContext(fs.readFileSync(process.argv[2], 'utf8'), context);
 setImmediate(() => {
   assert.equal(content.nodeValue, 'Hello');
+  assert.equal(usage.nodeValue, '86 distinct commanders · Top five used in 56 of 300 decks');
+  assert.equal(gaps.nodeValue, 'Of 300 decks, 15 had no board wipes and 0 had no finishers, based on card tags.');
   assert.match(pair.nodeValue,/Drafted together: 7 · Both in deck: 6 · One in deck: 1/);
   assert.equal(learning.nodeValue, 'Eligible games: 10 · Draft pods: 2 · Pool families: 1');
   assert.equal(optionText.nodeValue, 'Option');

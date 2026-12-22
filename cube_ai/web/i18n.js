@@ -18,6 +18,8 @@
     'Continue with ChatGPT':'使用 ChatGPT 继续'
   };
   const dynamicRules = [
+    [/^实际选用 (\d+) 位指挥官 · 最常用的前五位占 (\d+) \/ (\d+) 副$/, (_,unique,top,total) => `${unique} distinct commanders · Top five used in ${top} of ${total} decks`],
+    [/^组好的 (\d+) 副牌中，(\d+) 副没有扫场，(\d+) 副没有终结手段。按牌张标签估计。$/, (_,total,wipes,finishers) => `Of ${total} decks, ${wipes} had no board wipes and ${finishers} had no finishers, based on card tags.`],
     [/^Painter’s Servant \+ Grindstone · 同时抓到 (\d+) 副 · 同时入组 (\d+) 副 · 单独入组 (\d+) 副。入组不代表实战中完成了组合。$/, (_,drafted,both,solo) => `Painter’s Servant + Grindstone · Drafted together: ${drafted} · Both in deck: ${both} · One in deck: ${solo}. Inclusion does not show that the combo resolved in a game.`],
     [/^可用于学习的对局 (\d+) · 轮抽桌 (\d+) · 牌池来源 (\d+)$/, (_,games,pods,pools) => `Eligible games: ${games} · Draft pods: ${pods} · Pool families: ${pools}`],
     [/^前四个完整周期的行动率 ([\d.]+)% · 玩家出场 (\d+)$/, (_,rate,players) => `Activity in the first four complete cycles: ${rate}% · Player appearances: ${players}`],

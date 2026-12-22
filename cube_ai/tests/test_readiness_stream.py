@@ -107,6 +107,8 @@ def test_streamed_report_counts_failed_decks_violations_and_components():
         pods.append(dict(packs=[[f'table {table}']],decks=decks))
     with patch('cube_ai.engine.audit',return_value=dict(hard_errors=0)),patch('cube_ai.draft.draft_pod',side_effect=pods):
         result=stress_test(None,[],spec,trials=5)
+    assert result['role_gaps']=={'decks':0,'no_wipe':0,'no_finisher':0}
+    assert result['commander_usage']['decks']==14
     assert result['buildable_rate']==round(14/15,3) and result['drafted_pool_sizes']=={60:15}
     assert result['guilds']['UW']['decks']==10 and result['guilds']['UW']['buildable_rate']==.9
     assert result['guilds']['UW']['ready_by_turn']=={'1':.25,'2':.5,'3':.75,'4':1.}

@@ -36,3 +36,5 @@ Version 0.2.33 corrects creature type checks for Forest searches, time counters 
 Version 0.2.34 checks whose creatures actually die before suggesting a sacrifice outlet. Equipment alone no longer triggers that warning. Explicit sacrifice themes still get a full component check.
 
 The quick builder now starts on **Variety**. It favors cards with multiple uses and early picks that keep two color pairs open. See **Draft options** in the audit for sample paths. Switch to **Classic** for more consistent card choices. Saved recipes without a style keep Classic. The official Vintage list stays fixed.
+
+Version 0.2.35 also uses Variety when choosing a commander after a draft. Among closely rated builds with the same colors and spell count, the builder considers complementary cards and early picks. Balanced decks aim for 14 spells costing two or less and protect the last board wipe and up to five finishers already selected. Open the draft test results to see the most frequent commanders and counts of decks without a board wipe or a finisher. These counts use card tags.

@@ -1,20 +1,17 @@
-## 0.2.34 — More choices in the draft
+## 0.2.35 — More commanders in play
 
-- Try **Variety** in the quick builder. It favors flexible early picks and spells with several uses. The audit shows two possible routes for each example. **Classic** stays available for repeatable builds with less variation across seeds.
-- In five 600-card Commander builds per style, consecutive seeds replaced an average of 99 of the 440 main cards in Variety and 8 in Classic. Both styles built 1,500 of 1,500 decks in three-player draft tests. These counts describe this sample only.
-- The assistant now reads the trigger event and checks whose creatures died. Words like “Soldier” and “ingredient” no longer count as death triggers. Mayhem Devil counts when any player sacrifices a permanent.
-- Skullclamp can still support a sacrifice deck. On its own, it no longer prompts you to add a sacrifice outlet. Selecting a sacrifice theme still checks all three components.
-- Rechecking the same 300 Commander decks reduced sacrifice warnings from 58 to 13. All 12 decks from four Forge tables were reproduced card for card. This test measures diagnostics, not a change in win rates.
+- With Variety enabled, a close choice between commanders now considers support in the selected spells and pick order. The new choice must match the original colors and spell count.
+- Balanced Commander decks in Variety aim for 14 spells costing two or less. Swaps protect the last board wipe and up to five finishers already present. The draft report lists the five most used commanders and counts decks missing sweepers or finishers.
+- In 600 matched three-player pods across six test pools, 135 different commanders were selected, up from 95. Estimated turn-two mana readiness rose from 85.39% to 87.22%. In one 30-game Forge comparison per version, early activity changed little. These figures describe the test sample.
+- Drafting also reuses repeated card evaluations within a round. Classic selection and the fixed Vintage list remain available.
 
-Extract the Windows x64 ZIP and double-click **启动Cube助手.exe**. A new installation starts in English. Keep your previous folder if it contains personal data.
+Extract the Windows x64 ZIP and double-click **启动Cube助手.exe**. New installations start in English. Keep older folders that contain your data.
 
-## 让轮抽时有更多选择
+## 让更多指挥官有上场机会
 
-- 快速生成默认使用「娱乐」，偏好多种用法的牌和可转向不同色组的低费牌。报告里可以看到转色示例。想让不同种子生成的牌表更接近，可选「经典」。
-- 两种风格各生成 5 套 600 张指挥官 Cube。相邻种子之间，440 张主牌平均替换约 99 张和 8 张。各自轮抽的 1,500 副牌都能组出来。数据仅代表这次抽样。
+- 娱乐模式会在颜色与咒语数相同、评分接近的方案中，参考入组配合和抓取顺序选择指挥官。
+- 娱乐模式的均衡组牌争取选入 14 张两费及以下的咒语，保留已有的最后一张扫场和最多五张终结牌。轮抽报告可查看前五位常用指挥官及缺扫场、缺终结的牌组数量。
+- 六套牌池各轮抽 100 桌，三人同种子对照中，实际选用的不同指挥官从 95 位增至 135 位。二回合法术力准备率估算从 85.39% 提高到 87.22%。另对比每版 30 局 Forge，实战前期行动率变化很小。数据仅代表测试样本。
+- 同轮重复看牌时复用计算。保留经典选牌和固定的 Vintage 参考牌表。
 
-- 助手会检查触发条件和生物的操控者。Soldier、ingredient 等单词不会再误触发死亡检测，也能识别 Mayhem Devil 这类任意玩家牺牲永久物时触发的回报。
-- Skullclamp 仍可支持牺牲策略，单独使用时不会要求补牺牲出口。明确选择牺牲主题时仍会检查三类组件。
-- 同一批 300 副指挥官牌组的牺牲配合提示从 58 副降至 13 副。4 桌 Forge 实战的 12 副牌逐张复现一致。本次验证衡量提示变化，无法推断胜率提升。
-
-解压 Windows x64 便携包，双击 **启动Cube助手.exe**。新安装默认英语，可切换中文。旧目录有个人数据时请保留。
+解压 Windows x64 便携包，双击 **启动Cube助手.exe**。新安装默认英语，界面可切换中文。请保留存有个人数据的旧目录。

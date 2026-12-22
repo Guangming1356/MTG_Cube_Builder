@@ -109,3 +109,36 @@ def test_actual_form_preserves_setup_option_for_old_and_new_specs():
 def test_ai_plan_schema_exposes_setup_policy():
     from cube_ai.llm import plan_schema
     assert plan_schema()['properties']['allow_setup_commanders']=={'type':'boolean'}
+
+
+def test_varied_selection_preserves_legal_pool_and_comparable_quality(catalog):
+    example,names=example_pool(catalog,3.6,3.5)
+    spec=BuildSpec(varied_play=True)
+    rng=random.Random(777)
+    state=rng.getstate()
+    deck=build_deck(example,names,spec,rng,'BW',readiness_hands=0)
+    assert deck['commander']=='Weak commander' and rng.getstate()==state
+    assert deck['identity']=='B' and deck['commander'] not in deck['spells']
+    example.cards['Weak commander']['quality']=2.5
+    assert build_deck(example,names,spec,rng,'BW')['commander']=='Strong commander'
+    example.cards['Weak commander']['quality']=3.5
+    example.cards['Weak commander']['commander_setup']=['hand_cast_required']
+    assert build_deck(example,names,spec,rng,'BW')['commander']=='Strong commander'
+
+
+def test_variety_uses_included_complements_and_keeps_identity_size_and_score():
+    from cube_ai.draft import _varied_commander
+    cards={str(i):{'enablers':['tokens']} for i in range(9)}
+    def row(name,score=30,identity='BR',length=8):
+        return ((score,3.5),dict(name=name,mv=4,payoffs=['tokens']),identity,list(cards)[:length])
+    first=row('first')
+    first[1]['payoffs']=['spells']
+    second=row('second')
+    def choose(x,y):
+        return _varied_commander(cards,[x,y],x)[1]['name']
+    assert choose(first,second)=='second'
+    assert choose(first,row('off-color',identity='BG'))=='first'
+    assert choose(first,row('too few',length=7))=='first'
+    assert choose(first,row('weak',score=29.74))=='first'
+    for i in range(4,8):cards[str(i)]['enablers']=[]
+    assert choose(first,second)=='first'  # the ninth, unselected card must not tip the balance

@@ -202,7 +202,7 @@ print(json.dumps(dict(front_aliases=len(pairs),trace_names=len(trace_name_pairs(
         assert built['result']['spec']['allow_colorless_costs'] is False
         card_check="import json,sys;from cube_ai.catalog import Catalog;from cube_ai.mana import requires_colorless_mana;c=Catalog();rows=json.loads(sys.stdin.read());assert not any(requires_colorless_mana(c.cards[r['name']]) for r in rows);assert not any(r['role']=='Commander' and c.cards[r['name']]['identity']=='C' for r in rows)"
         subprocess.run([str(python),'-X','utf8','-c',card_check],input=json.dumps(built['result']['cards']),cwd=root,text=True,encoding='utf8',check=True,capture_output=True,timeout=90)
-        code="from pathlib import Path;import json,sys;from cube_ai.catalog import Catalog;from cube_ai.config import BuildSpec;c=Catalog();rows,unknown=c.parse(Path(sys.argv[1]).read_text(encoding='utf-8-sig'));assert not unknown;assert BuildSpec().deck_policy=='quality';print(json.dumps(dict(operation='stress',cards=rows,spec=BuildSpec(deck_policy='balanced').to_dict(),trials=5)))"
+        code="from pathlib import Path;import json,sys;from cube_ai.catalog import Catalog;from cube_ai.config import BuildSpec;c=Catalog();rows,unknown=c.parse(Path(sys.argv[1]).read_text(encoding='utf-8-sig'));assert not unknown;assert BuildSpec().deck_policy=='quality';print(json.dumps(dict(operation='stress',cards=rows,spec=BuildSpec(deck_policy='balanced',varied_play=True).to_dict(),trials=5)))"
         prepared=subprocess.check_output([str(python),'-X','utf8','-c',code,str(args.fixture.resolve())],cwd=root,text=True,encoding='utf8',timeout=90)
         job=request(url+'api/tasks',json.loads(prepared))['job_id']
         request(url+'api/task/control',dict(id=job,action='pause'))
@@ -215,6 +215,9 @@ print(json.dumps(dict(front_aliases=len(pairs),trace_names=len(trace_name_pairs(
         assert result['state']=='done',result.get('error')
         assert result['result']['trials']==5 and result['result']['drafted_pool_sizes']=={'60':15}
         assert result['result']['deck_policy']=='balanced'
+        usage=result['result']['commander_usage']
+        assert 0<usage['distinct']<=usage['decks']==15 and 0<len(usage['most_used'])<=5
+        assert result['result']['role_gaps']['decks']==15
         assert result['result']['mana_model']['version']=='printed-cost-2'
         assert result['result']['mana_model']['starting_life']==40
         assert result['result']['mana_model']['sampling_version']=='ordered-prefix-11-v1'
@@ -262,7 +265,7 @@ print(json.dumps(dict(front_aliases=len(pairs),trace_names=len(trace_name_pairs(
                     lazy_solver_import=True,full_cube_generation=True,calibration_reference_validation=True,blocker_display_validation=True,
                     colorless_preference_validation=True,commander_mana_validation=True,paper_release_validation=True,
                     scoped_rules_validation=True,catalog_cache_format_validation=True,early_result_recording_validation=True,
-                    deck_policy_validation=True,entry_cost_validation=True,commander_selection_validation=True,mana_payment_validation=True,readiness_stream_validation=True,rules_scope_validation=True,classic_forge_validation=True,classic_learning_validation=True,vintage_pair_validation=True,subtype_validation=True,sacrifice_validation=True,variety_validation=True)
+                    deck_policy_validation=True,entry_cost_validation=True,commander_selection_validation=True,mana_payment_validation=True,readiness_stream_validation=True,rules_scope_validation=True,classic_forge_validation=True,classic_learning_validation=True,vintage_pair_validation=True,subtype_validation=True,sacrifice_validation=True,variety_validation=True,commander_usage_validation=True)
         args.out.write_text(json.dumps(report,indent=2),encoding='utf8');print(json.dumps(report),flush=True)
     finally:
         if url:

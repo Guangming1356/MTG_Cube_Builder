@@ -33,9 +33,14 @@ def _classic_cost_colors_fit(cost,colors):
     return _affordable_masks(normalized,tuple([mask or MANA_BITS['C']]*256),life_budget=19)
 
 
+@lru_cache(maxsize=2048)
+def _identity_fits(color,identity):
+    return color=='C' or set(color)<=set(identity)
+
+
 def spell_fits_deck(card,identity,mode):
     """Commander uses color identity; traditional decks use casting colors."""
-    if mode=='commander':return card['identity']=='C' or set(card['identity'])<=set(identity)
+    if mode=='commander':return _identity_fits(card['identity'],identity)
     cost=casting_mana_cost(card)
     fits=_classic_cost_colors_fit(cost,identity) if cost else None
     # Cards without a conventional cost or with unknown symbols keep the
@@ -130,7 +135,11 @@ def draft_pod(catalog,rows,spec,rng,preferred_guilds=None,readiness_hands=40,_pa
     bucket_counts=[Counter() for _ in pools];land_counts=[0 for _ in pools];have_commanders=[False for _ in pools]
     themes_by_seat=[set(spec.pair_themes.get(g,[])) for g in preferred]
     pair_picks=[set() for _ in pools] if mill_pair_enabled(spec) else None
+    # A player can evaluate the same card several times in a pack. Cache only
+    # the part independent of earlier picks. Commander, pair, land and curve
+    # bonuses must still be recalculated after each individual pick.
     for rd in range(spec.rounds):
+        static={g:{} for g in preferred}
         current=packs[rd*spec.players:(rd+1)*spec.players]
         steps=spec.players if spec.discard_after_pass else math.ceil(spec.pack_size/spec.pick_count)
         for step in range(steps):
@@ -140,87 +149,140 @@ def draft_pod(catalog,rows,spec,rng,preferred_guilds=None,readiness_hands=40,_pa
                     if not pack:break
                     g=preferred[seat];pool=pools[seat]
                     have_cmd=have_commanders[seat]
+                    memo=static[g]
                     def grade(r):
-                        c=catalog.cards[r["name"]];fits=spell_fits_deck(c,g,spec.mode)
-                        if c["kind"]=="land":
-                            fixing=land_fixing_colors(c)
-                            if spec.mode=='classic' and spec.legality_format=='vintage' and 'C' in fixing and not fixing.intersection(g):
-                                return 2.0+.45*draft_score(c,spec)-.4*land_counts[seat]
-                            return 3.0+.4*len(fixing & set(g))-.4*land_counts[seat]
-                        themes=themes_by_seat[seat]
-                        signal=.18*len(themes & set(c["enablers"]+c["payoffs"]))
-                        cmd=1.8 if spec.mode=="commander" and not have_cmd and automatic_commander(c,spec) and c["identity"]==g else 0
-                        pair=mill_pair_bonus(c['name'],pair_picks[seat],drafting=True) if pair_picks is not None else 0.
-                        return draft_score(c,spec)+signal+cmd+pair+(1.4 if fits else -2.5)-.1*bucket_counts[seat][c['bucket']]
+                        name=r['name']
+                        base=memo.get(name)
+                        if base is None:
+                            c=catalog.cards[name]
+                            if c['kind']=='land':
+                                fixing=land_fixing_colors(c)
+                                if spec.mode=='classic' and spec.legality_format=='vintage' and 'C' in fixing and not fixing.intersection(g):
+                                    score=2.0+.45*draft_score(c,spec)
+                                else:score=3.0+.4*len(fixing & set(g))
+                                base=(score,None,0,0)
+                            else:
+                                fits=spell_fits_deck(c,g,spec.mode)
+                                signal=.18*len(themes_by_seat[seat] & set(c['enablers']+c['payoffs']))
+                                cmd=1.8 if spec.mode=='commander' and automatic_commander(c,spec) and c['identity']==g else 0
+                                base=(draft_score(c,spec)+signal,c['bucket'],cmd,1.4 if fits else -2.5)
+                            memo[name]=base
+                        score,bucket,cmd,fit=base
+                        if bucket is None:return score-.4*land_counts[seat]
+                        pair=mill_pair_bonus(name,pair_picks[seat],drafting=True) if pair_picks is not None else 0.
+                        return score+(0 if have_cmd else cmd)+pair+fit-.1*bucket_counts[seat][bucket]
                     card=max(pack,key=grade);pack.remove(card);pool.append(card)
                     if pair_picks is not None and card['name'] in MILL_PAIR:pair_picks[seat].add(card['name'])
                     selected=catalog.cards[card['name']];bucket_counts[seat][selected['bucket']]+=1
                     land_counts[seat]+=card['role']=='Land'
                     have_commanders[seat]|=bool(automatic_commander(selected,spec) and selected['identity']==g)
+        for memo in static.values():memo.clear()
     decks=[build_deck(catalog,[r['name'] for r in pool],spec,rng,preferred[seat],seat,
                       readiness_hands=readiness_hands,_rules=rules) for seat,pool in enumerate(pools)]
     return dict(decks=decks,packs=opened,deck_policy=spec.deck_policy)
 
+def _varied_commander(cards,choices,best):
+    """Choose among comparable builds in the same colors, in draft order."""
+    score,_,identity,spells=best
+    nearby=[row for row in choices if row[2]==identity and len(row[3])==len(spells)
+            and row[0][0]>=score[0]-.25 and row[0][1]>=score[1]-.35]
+    if len(nearby)<2:return best
+    def fit(row):
+        total,commander,_,selected=row
+        # Only credit complementary roles on other spells making the actual cut.
+        wants=set(commander.get('payoffs',()))-{'draw','control'}
+        supplies=set(commander.get('enablers',()))-{'draw','control'}
+        matches=0
+        for n in selected:
+            other=cards[n]
+            if (not wants.isdisjoint(other.get('enablers',())) or
+                    not supplies.isdisjoint(other.get('payoffs',()))):
+                matches+=1
+                if matches==8:break
+        return total[0]+.045*matches+.06*(curve_value(commander)<=3)+.2*total[1]
+    # The first picked eligible commander gets a modest preference. No extra RNG
+    # consumption: a replay depends on the picked pool and pick order alone.
+    return max(nearby,key=lambda row:fit(row)+.20*(row is nearby[0]))
+
+
 def build_deck(catalog,names,spec,rng,guild,seat=0,*,readiness_hands=40,_rules=None):
     """Build from the actual picked pool; basics are free and commander counts in 60."""
     if guild not in GUILDS:raise ValueError('无效的轮抓偏好色组')
+    if not isinstance(names,(list,tuple)):names=list(names)
     unknown=[name for name in names if name not in catalog.cards]
     if unknown:raise ValueError('抓牌池含未知牌名：'+', '.join(unknown))
-    pool=[dict(name=name) for name in names];g=guild;rules=(_rules or DeckRules(catalog,spec)).ensure_scope(catalog,spec)
-    legal_commands=[catalog.cards[r['name']] for r in pool if catalog.cards[r['name']]['commander'] and catalog.cards[r['name']]['identity']!='C'] if spec.mode=='commander' else []
+    g=guild;rules=(_rules or DeckRules(catalog,spec)).ensure_scope(catalog,spec)
+    legal_commands=[catalog.cards[n] for n in names if catalog.cards[n]['commander'] and catalog.cards[n]['identity']!='C'] if spec.mode=='commander' else []
     commands=[c for c in legal_commands if automatic_commander(c,spec)] if spec.mode=='commander' else [None]
     if spec.mode=='commander':commands=[c for c in commands if rules.allowed(c['name'])]
     power=rules.power
     if power:commands=[c for c in commands if c['quality']<=power['commander_ceiling']]
     target=60 if spec.mode=="commander" else 40
+    # Sort each possible spell only once. Filtering a sorted sequence by
+    # identity preserves order. GC budgets still depend on the commander.
+    cards=catalog.cards
+    playable=[name for name in names if cards[name]['kind']!='land']
+    if spec.mode=='classic':
+        playable=[n for n in playable if spell_fits_deck(cards[n],g,spec.mode)]
+    values={n:draft_score(cards[n],spec) for n in playable}
+    costs={n:curve_value(cards[n]) for n in playable}
+    if mill_pair_enabled(spec):
+        owned=set(playable)
+        playable.sort(key=lambda n:(-values[n]-mill_pair_bonus(n,owned,drafting=False),costs[n],n))
+    else:
+        playable.sort(key=lambda n:(-values[n],costs[n],n))
+    by_identity={}
     best=None
+    choices=[] if spec.mode=='commander' and spec.varied_play else None
     for commander in commands:
-        identity=commander["identity"] if commander else g
-        spells=[r["name"] for r in pool if catalog.cards[r["name"]]["kind"]!="land"
-            and spell_fits_deck(catalog.cards[r["name"]],identity,spec.mode)
-            and (not commander or r["name"]!=commander["name"])]
-        if mill_pair_enabled(spec):
-            owned=set(spells)
-            spells.sort(key=lambda n:(-draft_score(catalog.cards[n],spec)-mill_pair_bonus(n,owned,drafting=False),
-                                      curve_value(catalog.cards[n]),n))
-        else:spells.sort(key=lambda n:(-draft_score(catalog.cards[n],spec),curve_value(catalog.cards[n]),n))
-        spells=rules.select([commander['name']] if commander else [],spells)
+        identity=commander['identity'] if commander else g
+        if commander:
+            if identity not in by_identity:
+                by_identity[identity]=[n for n in playable if _identity_fits(cards[n]['identity'],identity)]
+            spells=rules.select([commander['name']],(n for n in by_identity[identity] if n!=commander['name']))
+        else:
+            spells=rules.select([],playable)
         # Free basic lands are unlimited. Land count is a deck-building decision,
         # not a requirement that 37 drafted spells must be available.
         sample=spells[:38 if target==60 else 23]
-        avg=sum(curve_value(catalog.cards[n]) for n in sample)/max(1,len(sample))
-        cheap_ramp=sum(catalog.cards[n]["ramp"] and curve_value(catalog.cards[n])<=3 for n in sample)
+        avg=sum(costs[n] for n in sample)/max(1,len(sample))
+        cheap_ramp=sum(cards[n]["ramp"] and costs[n]<=3 for n in sample)
         land_target=max(22,min(28,round(23+(avg-2.5)*2-min(cheap_ramp,6)*.25))) if target==60 else 17
         needed=min(len(spells),target-land_target-int(bool(commander)))
         commander_quality=commander['quality'] if commander else 0
-        score=(round(sum(draft_score(catalog.cards[n],spec) for n in spells[:needed])+commander_quality,6),commander_quality)
-        if not best or score>best[0]:best=(score,commander,identity,spells[:needed])
+        score=(round(sum(values[n] for n in spells[:needed])+commander_quality,6),commander_quality)
+        if choices is None and best and score<=best[0]:continue
+        candidate=(score,commander,identity,spells[:needed])
+        if not best or score>best[0]:best=candidate
+        if choices is not None:choices.append(candidate)
+    if choices:
+        best=_varied_commander(cards,choices,best)
     if best is None:
         return dict(seat=seat,guild=g,buildable=False,deck_policy=spec.deck_policy,deck_policy_changes=[],
             construction_warning='抓到的指挥官需要专门施放配合，当前未允许自动选择' if legal_commands and not any(automatic_commander(c,spec) for c in legal_commands) else '抓牌池没有可按当前设置使用的指挥官',
-            drafted=[r["name"] for r in pool])
+            drafted=list(names))
     _,commander,identity,spells=best
     land_target=target-len(spells)-int(bool(commander))
-    lands=[r["name"] for r in pool if catalog.cards[r["name"]]["kind"]=="land"
-           and (spec.mode!='commander' or catalog.cards[r["name"]]["identity"]=="C" or set(catalog.cards[r["name"]]["identity"])<=set(identity))
-           and land_fixing_colors(catalog.cards[r["name"]]) & set(identity)]
+    lands=[n for n in names if catalog.cards[n]["kind"]=="land"
+           and (spec.mode!='commander' or catalog.cards[n]["identity"]=="C" or set(catalog.cards[n]["identity"])<=set(identity))
+           and land_fixing_colors(catalog.cards[n]) & set(identity)]
     lands=rules.select(([commander['name']] if commander else [])+spells,lands)[:land_target]
     if spec.mode=='classic':
         # Utility lands that only produce colorless mana are legal in a normal
         # draft, but reserve most of the mana base for colored sources. Restricted
         # mana (e.g. artifact-only) is not treated as generally available.
-        utility=[r['name'] for r in pool if catalog.cards[r['name']]['kind']=='land'
-            and r['name'] not in lands and catalog.cards[r['name']]['identity']=='C'
-            and 'C' in land_fixing_colors(catalog.cards[r['name']])
-            and 'spend this mana only' not in catalog.cards[r['name']].get('text','').lower()
-            and draft_score(catalog.cards[r['name']],spec)>=2.7]
+        utility=[n for n in names if catalog.cards[n]['kind']=='land'
+            and n not in lands and catalog.cards[n]['identity']=='C'
+            and 'C' in land_fixing_colors(catalog.cards[n])
+            and 'spend this mana only' not in catalog.cards[n].get('text','').lower()
+            and draft_score(catalog.cards[n],spec)>=2.7]
         utility.sort(key=lambda n:(-draft_score(catalog.cards[n],spec),n))
         lands+=rules.select(spells+lands,utility)[:min(2,max(0,land_target-len(lands)))]
     deck=dict(seat=seat,guild=g,identity=identity,buildable=True,
         commander=commander and commander["name"],spells=spells,lands=lands,
         land_count=land_target,spell_count=len(spells),deck_policy=spec.deck_policy,deck_policy_changes=[],
         construction_warning="可用非地牌偏少，补地后合法但可能很弱" if land_target/target>.48 else None,
-        drafted=[r["name"] for r in pool])
+        drafted=list(names))
     if spec.deck_policy=='balanced':
         from .deck_building import revise
         deck=revise(catalog,deck,spec,'balanced',evaluate=False,_rules=rules)
@@ -247,6 +309,8 @@ def stress_test(catalog,rows,spec,trials=100,progress=lambda x:None):
     groups={g:dict(decks=0,buildable=0,ready=Counter()) for g in GUILDS}
     total_decks=valid_count=bracket_violations=max_deck_gc=incomplete_packages=0
     external_count=external_removal=external_classified=external_interactions=0
+    commander_counts=Counter()
+    checked_roles=no_wipe=no_finisher=0
     mill_pair=None
     if mill_pair_enabled(spec) and MILL_PAIR.keys() <= {r['name'] for r in rows}:
         mill_pair=dict(drafted_together=0,played_together=0,played_single=0)
@@ -258,6 +322,16 @@ def stress_test(catalog,rows,spec,trials=100,progress=lambda x:None):
             group=groups[deck['guild']];group['decks']+=1
             if not deck['buildable']:continue
             valid_count+=1;group['buildable']+=1
+            if deck.get('commander'):
+                commander_counts[deck['commander']]+=1
+            # Summary-only records have no spell list. Do not count missing
+            # evidence as a deck with zero wipes or finishers.
+            if 'spells' in deck:
+                checked_roles+=1
+                selected=[catalog.cards[n] for n in deck['spells']]
+                if deck.get('commander'):selected.append(catalog.cards[deck['commander']])
+                no_wipe+=not any(card.get('wipe') for card in selected)
+                no_finisher+=not any(card.get('finisher') for card in selected)
             if mill_pair is not None:
                 included=sum(n in deck['spells'] for n in MILL_PAIR)
                 mill_pair['drafted_together']+=all(n in deck['drafted'] for n in MILL_PAIR)
@@ -288,6 +362,9 @@ def stress_test(catalog,rows,spec,trials=100,progress=lambda x:None):
                 examples=examples,packs=first_packs,seed=spec.seed,draft_strength=draft_strength_report(rows,spec),
                 mana_model=dict(version=MODEL_VERSION,starting_life=40 if spec.mode=='commander' else 20,assumptions=readiness_assumptions(40 if spec.mode=='commander' else 20),
                     stream_version=READINESS_STREAM,sampling_version=OPENING_SAMPLER,hands_per_deck=40,cards_per_hand=11,casting_version=CASTING_VERSION),
+                commander_usage=dict(distinct=len(commander_counts),decks=sum(commander_counts.values()),
+                    most_used=[dict(name=name,decks=number) for name,number in commander_counts.most_common(5)]) if commander_counts else None,
+                role_gaps=dict(decks=checked_roles,no_wipe=no_wipe,no_finisher=no_finisher),
                 mill_pair=mill_pair,component_check=dict(decks=valid_count,decks_with_incomplete_packages=incomplete_packages,
                     note='实际入组牌的组件提示，不等于死牌率。'),
                 external_evaluation=dict(source='mtg-draft',decks=external_count,

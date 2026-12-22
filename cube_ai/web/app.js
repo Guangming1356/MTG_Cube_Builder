@@ -102,6 +102,8 @@ function renderStress(s){
     <p><strong>${s.trials} 桌 · 可组牌率 ${(s.buildable_rate*100).toFixed(1)}%</strong> · 组牌：${deckPolicyLabel(s.deck_policy)} · 抓牌池张数 ${esc(JSON.stringify(s.drafted_pool_sizes))} · 每包弃 ${s.cards_discarded_per_pack} 张</p>
     <div class="table-wrap"><table><thead><tr><th>预设色组</th><th>样本 / 可组牌率</th><th>第 1 / 2 / 3 / 4 回合法术力准备度</th></tr></thead><tbody>${groups}</tbody></table></div>
     ${s.bracket_check?.target?`<p>Bracket ${s.bracket_check.target} 构筑限制检查：${s.bracket_check.decks_checked} 副牌 · ${s.bracket_check.violations} 副违规 · 每副牌最多观察到 ${s.bracket_check.max_deck_game_changers} 张 Game Changers。</p>`:''}
+    ${s.commander_usage?`<details><summary>实际选用 ${s.commander_usage.distinct} 位指挥官 · 最常用的前五位占 ${s.commander_usage.most_used.reduce((sum,row)=>sum+row.decks,0)} / ${s.commander_usage.decks} 副</summary><ul data-user-content>${s.commander_usage.most_used.map(row=>`<li>${esc(row.name)} × ${row.decks}</li>`).join('')}</ul></details>`:''}
+    ${s.role_gaps?.decks?`<p>组好的 ${s.role_gaps.decks} 副牌中，${s.role_gaps.no_wipe} 副没有扫场，${s.role_gaps.no_finisher} 副没有终结手段。按牌张标签估计。</p>`:''}
     ${s.component_check?`<p>实际组牌中 ${s.component_check.decks_with_incomplete_packages} / ${s.component_check.decks} 副的牺牲或返场组件需要复核。</p>`:''}
     ${s.draft_strength?`<p>Vintage 抓牌参考 CubeCobra 全站选牌评分：${s.draft_strength.covered} / ${s.draft_strength.total} 张有数据；其余牌沿用本项目评分。来源快照：${esc(s.draft_strength.source_last_modified)}。这不是实战胜率。</p>`:''}
     ${s.mill_pair?`<p>Painter’s Servant + Grindstone · 同时抓到 ${esc(s.mill_pair.drafted_together)} 副 · 同时入组 ${esc(s.mill_pair.played_together)} 副 · 单独入组 ${esc(s.mill_pair.played_single)} 副。入组不代表实战中完成了组合。</p>`:''}
