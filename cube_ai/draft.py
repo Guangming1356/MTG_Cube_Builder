@@ -7,7 +7,7 @@ from functools import lru_cache
 from .config import GUILDS
 from .brackets import DeckRules, card_reasons, deck_report
 from .commander_rules import automatic as automatic_commander,messages as commander_messages
-from .mana import affordable,_affordable_masks,land_fixing_colors,land_source_mask,readiness_assumptions,MODEL_VERSION
+from .mana import affordable,_affordable_masks,land_fixing_colors,land_source_mask,readiness_assumptions,MODEL_VERSION,snow_cost,snow_sources
 from .casting_costs import curve_value,mana_cost as casting_mana_cost,VERSION as CASTING_VERSION
 from .draft_strength import draft_score,report as draft_strength_report,mill_pair_enabled,mill_pair_bonus,MILL_PAIR
 
@@ -160,12 +160,17 @@ def draft_pod(catalog,rows,spec,rng,preferred_guilds=None,readiness_hands=40,_pa
                                 if spec.mode=='classic' and spec.legality_format=='vintage' and 'C' in fixing and not fixing.intersection(g):
                                     score=2.0+.45*draft_score(c,spec)
                                 else:score=3.0+.4*len(fixing & set(g))
+                                if spec.mode=='commander':
+                                    if not _identity_fits(c['identity'],g):score=-4.
+                                    elif fixing.issuperset(g):score=4.9
                                 base=(score,None,0,0)
                             else:
                                 fits=spell_fits_deck(c,g,spec.mode)
                                 signal=.18*len(themes_by_seat[seat] & set(c['enablers']+c['payoffs']))
                                 cmd=1.8 if spec.mode=='commander' and automatic_commander(c,spec) and c['identity']==g else 0
-                                base=(draft_score(c,spec)+signal,c['bucket'],cmd,1.4 if fits else -2.5)
+                                # Ordinary free basics do not pay snow costs.
+                                penalty=2.0 if snow_cost(c) else 0.
+                                base=(draft_score(c,spec)+signal-penalty,c['bucket'],cmd,1.4 if fits else -2.5)
                             memo[name]=base
                         score,bucket,cmd,fit=base
                         if bucket is None:return score-.4*land_counts[seat]
@@ -231,17 +236,31 @@ def build_deck(catalog,names,spec,rng,guild,seat=0,*,readiness_hands=40,_rules=N
         playable.sort(key=lambda n:(-values[n]-mill_pair_bonus(n,owned,drafting=False),costs[n],n))
     else:
         playable.sort(key=lambda n:(-values[n],costs[n],n))
+    snow={n:cost for n in playable if (cost:=snow_cost(cards[n]))}
+    supply={}
+    if snow:
+        for identity in {cmd['identity'] if cmd else g for cmd in commands}:
+            # Select spells conservatively. An actual land check below handles
+            # caps and color restrictions on lands in the finished deck.
+            pool_lands=[n for n in names if cards[n]['kind']=='land' and rules.allowed(n)
+                        and (spec.mode=='classic' or _identity_fits(cards[n]['identity'],identity))
+                        and land_fixing_colors(cards[n]).intersection(identity)]
+            supply[identity]=snow_sources(cards,pool_lands)
     by_identity={}
     best=None
     choices=[] if spec.mode=='commander' and spec.varied_play else None
     for commander in commands:
         identity=commander['identity'] if commander else g
+        if commander and commander['name'] in snow and snow[commander['name']]>supply[identity]:
+            continue
         if commander:
             if identity not in by_identity:
-                by_identity[identity]=[n for n in playable if _identity_fits(cards[n]['identity'],identity)]
+                by_identity[identity]=[n for n in playable if _identity_fits(cards[n]['identity'],identity)
+                                       and (not snow or snow.get(n,0)<=supply[identity])]
             spells=rules.select([commander['name']],(n for n in by_identity[identity] if n!=commander['name']))
         else:
-            spells=rules.select([],playable)
+            spells=rules.select([],playable if not snow else
+                                (n for n in playable if snow.get(n,0)<=supply[identity]))
         # Free basic lands are unlimited. Land count is a deck-building decision,
         # not a requirement that 37 drafted spells must be available.
         sample=spells[:38 if target==60 else 23]
@@ -266,6 +285,8 @@ def build_deck(catalog,names,spec,rng,guild,seat=0,*,readiness_hands=40,_rules=N
     lands=[n for n in names if catalog.cards[n]["kind"]=="land"
            and (spec.mode!='commander' or catalog.cards[n]["identity"]=="C" or set(catalog.cards[n]["identity"])<=set(identity))
            and land_fixing_colors(catalog.cards[n]) & set(identity)]
+    if snow:
+        lands.sort(key=lambda name:not snow_sources(cards,[name]))
     lands=rules.select(([commander['name']] if commander else [])+spells,lands)[:land_target]
     if spec.mode=='classic':
         # Utility lands that only produce colorless mana are legal in a normal
@@ -278,6 +299,13 @@ def build_deck(catalog,names,spec,rng,guild,seat=0,*,readiness_hands=40,_rules=N
             and draft_score(catalog.cards[n],spec)>=2.7]
         utility.sort(key=lambda n:(-draft_score(catalog.cards[n],spec),n))
         lands+=rules.select(spells+lands,utility)[:min(2,max(0,land_target-len(lands)))]
+    if snow:
+        available=snow_sources(cards,lands)
+        if commander and snow.get(commander['name'],0)>available:
+            return dict(seat=seat,guild=g,buildable=False,deck_policy=spec.deck_policy,deck_policy_changes=[],
+                        construction_warning='选入的地无法支付指挥官的雪境费用',drafted=list(names))
+        spells=[n for n in spells if snow.get(n,0)<=available]
+        land_target=target-len(spells)-int(bool(commander))
     deck=dict(seat=seat,guild=g,identity=identity,buildable=True,
         commander=commander and commander["name"],spells=spells,lands=lands,
         land_count=land_target,spell_count=len(spells),deck_policy=spec.deck_policy,deck_policy_changes=[],
@@ -311,6 +339,7 @@ def stress_test(catalog,rows,spec,trials=100,progress=lambda x:None):
     external_count=external_removal=external_classified=external_interactions=0
     commander_counts=Counter()
     checked_roles=no_wipe=no_finisher=0
+    two_color=fixed=0
     mill_pair=None
     if mill_pair_enabled(spec) and MILL_PAIR.keys() <= {r['name'] for r in rows}:
         mill_pair=dict(drafted_together=0,played_together=0,played_single=0)
@@ -328,6 +357,10 @@ def stress_test(catalog,rows,spec,trials=100,progress=lambda x:None):
             # evidence as a deck with zero wipes or finishers.
             if 'spells' in deck:
                 checked_roles+=1
+                if spec.mode=='commander' and len(deck.get('identity',''))==2 and 'lands' in deck:
+                    two_color+=1
+                    fixed+=any(land_fixing_colors(catalog.cards[n]).issuperset(deck['identity'])
+                               for n in deck['lands'])
                 selected=[catalog.cards[n] for n in deck['spells']]
                 if deck.get('commander'):selected.append(catalog.cards[deck['commander']])
                 no_wipe+=not any(card.get('wipe') for card in selected)
@@ -364,6 +397,7 @@ def stress_test(catalog,rows,spec,trials=100,progress=lambda x:None):
                     stream_version=READINESS_STREAM,sampling_version=OPENING_SAMPLER,hands_per_deck=40,cards_per_hand=11,casting_version=CASTING_VERSION),
                 commander_usage=dict(distinct=len(commander_counts),decks=sum(commander_counts.values()),
                     most_used=[dict(name=name,decks=number) for name,number in commander_counts.most_common(5)]) if commander_counts else None,
+                fixing_coverage=dict(two_color=two_color,both_colors=fixed) if two_color else None,
                 role_gaps=dict(decks=checked_roles,no_wipe=no_wipe,no_finisher=no_finisher),
                 mill_pair=mill_pair,component_check=dict(decks=valid_count,decks_with_incomplete_packages=incomplete_packages,
                     note='实际入组牌的组件提示，不等于死牌率。'),

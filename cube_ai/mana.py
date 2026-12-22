@@ -30,6 +30,19 @@ def land_fixing_colors(card):
     return colors
 
 
+def snow_cost(card):
+    """Mandatory snow symbols in the spell cost, excluding activated abilities."""
+    return (casting_mana_cost(card) or '').count('{S}')
+
+
+def snow_sources(cards,names):
+    # Free basics supplied by the current exporters are non-snow. A fetch
+    # land does not itself produce snow mana.
+    return sum(cards[n]['kind']=='land' and 'Snow' in cards[n].get('type','').split()
+               and bool(cards[n].get('fixing')) and bool(land_source_mask(cards[n]) & MANA_BITS['S'])
+               for n in names)
+
+
 def land_source_mask(card):
     mask=_source_mask(frozenset(land_fixing_colors(card)))
     return mask|(MANA_BITS['S'] if mask and 'Snow' in card.get('type','').split() else 0)

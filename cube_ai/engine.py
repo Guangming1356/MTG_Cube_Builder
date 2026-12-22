@@ -20,7 +20,7 @@ from .feedback import FeedbackStore
 from .design import VERSION as DESIGN_VERSION, design_bonus, applicable_themes, cube_design_report, studies
 from .brackets import profile, is_gc, score_adjustment, cube_report, VERSION as BRACKET_VERSION
 from .casting_costs import curve_value,report as casting_cost_report
-from .mana import land_fixing_colors
+from .mana import land_fixing_colors,snow_cost,snow_sources
 
 def apportion(total, weights):
     if total == 0: return {k:0 for k in weights}
@@ -106,7 +106,10 @@ def build(catalog, spec, previous=None, progress=lambda x:None, store=None):
         raise ValueError("锁定牌包含已知无限组合")
     if power and sum(is_gc(catalog.cards[n]) for n in pins)>power['gc_limit']:
         raise ValueError("锁定牌超过 Cube Game Changer 数量预算")
-    eligible=[c for c in catalog.cards.values() if not exclusion_reasons(c,spec,power=power)]
+    # Snow basics are not supplied by the built-in draft. Preserve explicit
+    # pins and imported lists, but do not seed a snow package implicitly.
+    eligible=[c for c in catalog.cards.values() if not exclusion_reasons(c,spec,power=power)
+              and (not snow_cost(c) or c['name'] in pins)]
     design_themes={identity:applicable_themes(identity,spec) for identity in {c['identity'] for c in eligible}}
     from .variety import variety_bonus
     variety={}
@@ -295,6 +298,12 @@ def audit(catalog,rows,spec,unresolved=None,strict=False):
         if r["role"]=="Land" and c["kind"]!="land":issue("error","land_role",c["name"]+" 并非正面地牌",[c["name"]])
         if r["role"]!="Land" and c["kind"]=="land":issue("error","land_role",c["name"]+" 正面地牌应在地槽位",[c["name"]])
         if r["role"]=="Main":main.append(c);colors[c["identity"]]+=1
+    snow_spells=[card for card in cards if snow_cost(card)]
+    if snow_spells:
+        sources=snow_sources(catalog.cards,[r['name'] for r in rows if r['role']=='Land' and r['name'] in catalog.cards])
+        unsupported=[card['name'] for card in snow_spells if snow_cost(card)>sources]
+        if unsupported:
+            issue('warning','snow_source','牌池中的雪境地不足以支付这些咒语的雪境费用。自动补入的基本地不提供雪境法术力。',unsupported)
     expected={"Commander":spec.commanders,"Land":spec.lands,"Main":spec.size-spec.commanders-spec.lands}
     for role,count in expected.items():
         if roles[role]!=count:issue("error","roles",f"{role} {roles[role]} 张，目标 {count} 张")

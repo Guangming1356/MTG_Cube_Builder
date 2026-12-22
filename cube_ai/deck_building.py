@@ -6,6 +6,7 @@ from .brackets import DeckRules,deck_report,is_gc
 from .design import deck_design_report,package_roles
 from .draft import opening_test,spell_fits_deck
 from .casting_costs import curve_value
+from .mana import snow_cost,snow_sources
 from .draft_strength import draft_score,mill_pair_enabled,MILL_PAIR
 
 VARIANTS={
@@ -36,6 +37,9 @@ def revise(catalog,deck,spec,variant='balanced',*,evaluate=True,_rules=None):
     candidates=[name for name in deck['drafted'] if name not in prefix and cards[name]['kind']!='land'
                 and spell_fits_deck(cards[name],deck['identity'],spec.mode)
                 and rules.allowed(name)]
+    if any(snow_cost(cards[n]) for n in candidates):
+        available=snow_sources(cards,deck['lands'])
+        candidates=[n for n in candidates if snow_cost(cards[n])<=available or n in selected]
     vectors={name:roles(cards[name]) for name in candidates}
     counts=Counter()
     for name in selected:counts.update(vectors[name])

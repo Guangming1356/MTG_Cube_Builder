@@ -74,6 +74,9 @@ from cube_ai.features import VERSION as FEATURE_VERSION
 assert not any(n=='scipy' or n.startswith('scipy.') for n in sys.modules)
 c=Catalog();pairs=name_pairs();index=card_index(configuration())
 assert FEATURE_VERSION=='ontology-1.7'
+from cube_ai.mana import snow_cost,snow_sources
+assert snow_cost(c.cards["Arcum's Astrolabe"])==1 and snow_sources(c.cards,['Island'])==0
+assert snow_sources(c.cards,['Boreal Shelf'])==1
 from cube_ai.variety import options, routes
 from cube_ai.config import BuildSpec
 assert options(c.cards['Abrade']) and not options(c.cards['Victimize'])
@@ -218,6 +221,8 @@ print(json.dumps(dict(front_aliases=len(pairs),trace_names=len(trace_name_pairs(
         usage=result['result']['commander_usage']
         assert 0<usage['distinct']<=usage['decks']==15 and 0<len(usage['most_used'])<=5
         assert result['result']['role_gaps']['decks']==15
+        fixing=result['result']['fixing_coverage']
+        assert 0<fixing['both_colors']<=fixing['two_color']<=15
         assert result['result']['mana_model']['version']=='printed-cost-2'
         assert result['result']['mana_model']['starting_life']==40
         assert result['result']['mana_model']['sampling_version']=='ordered-prefix-11-v1'
@@ -265,7 +270,7 @@ print(json.dumps(dict(front_aliases=len(pairs),trace_names=len(trace_name_pairs(
                     lazy_solver_import=True,full_cube_generation=True,calibration_reference_validation=True,blocker_display_validation=True,
                     colorless_preference_validation=True,commander_mana_validation=True,paper_release_validation=True,
                     scoped_rules_validation=True,catalog_cache_format_validation=True,early_result_recording_validation=True,
-                    deck_policy_validation=True,entry_cost_validation=True,commander_selection_validation=True,mana_payment_validation=True,readiness_stream_validation=True,rules_scope_validation=True,classic_forge_validation=True,classic_learning_validation=True,vintage_pair_validation=True,subtype_validation=True,sacrifice_validation=True,variety_validation=True,commander_usage_validation=True)
+                    deck_policy_validation=True,entry_cost_validation=True,commander_selection_validation=True,mana_payment_validation=True,readiness_stream_validation=True,rules_scope_validation=True,classic_forge_validation=True,classic_learning_validation=True,vintage_pair_validation=True,subtype_validation=True,sacrifice_validation=True,variety_validation=True,commander_usage_validation=True,fixing_validation=True)
         args.out.write_text(json.dumps(report,indent=2),encoding='utf8');print(json.dumps(report),flush=True)
     finally:
         if url:

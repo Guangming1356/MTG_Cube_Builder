@@ -7,6 +7,7 @@ import random
 import re
 import statistics
 from .casting_costs import curve_value
+from .mana import snow_cost
 import uuid
 import zipfile
 import time
@@ -370,7 +371,7 @@ def propose_revision(catalog,rows,spec,protocol,evidence,drafts,progress=print):
         return value
     by_slot=defaultdict(list)
     for c in eligible:
-        if c['kind']=='land' or c['name'] in present or opponent_gift(c) or unsupported_cost(c):continue
+        if c['kind']=='land' or c['name'] in present or snow_cost(c) or opponent_gift(c) or unsupported_cost(c):continue
         by_slot[(c['identity'],c['bucket'],c['mv']>=6)].append(c)
     for pool in by_slot.values():pool.sort(key=lambda c:(-score(c),c['name']))
     ranked=[]
