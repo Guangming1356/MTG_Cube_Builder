@@ -2,11 +2,12 @@
 import math
 import re
 from functools import lru_cache
+from .wipes import wipe_scope
 from .entry_costs import entry_burden
 from .commander_rules import eligible as commander_eligible,setup_requirements
 from .casting_costs import extract as casting_requirements
 
-VERSION = "ontology-1.7"
+VERSION = "ontology-1.8"
 FAST_MANA = set("Black Lotus|Lotus Petal|Mana Crypt|Mana Vault|Sol Ring|Chrome Mox|Mox Diamond|Mox Opal|Mox Amber|Mox Jasper|Lion's Eye Diamond|Jeweled Lotus|Grim Monolith|Simian Spirit Guide|Elvish Spirit Guide".split("|"))
 LOCKS = {"Stasis", "Winter Orb", "Static Orb", "Armageddon", "Ravages of War", "Jokulhaups", "Worldfire"}
 COMBOS = [
@@ -100,7 +101,8 @@ def extract(raw, tribes):
     casting=casting_requirements(front.get('oracle_text',text),mana_cost,mv) if not is_land else {}
     cast_mv=casting.get('cast_mv',mv)
     interaction = match(r"counter target (?:spell|activated|triggered)|(?:destroy|exile|return) (?:another )?target (?:[^.]{0,35})?(?:creature|artifact|enchantment|permanent|planeswalker)|target creature gets -|deals? (?:\d+|x) damage to (?:any target|target creature)|(?:each|target) (?:opponent|player) sacrifices", text)
-    wipe = match(r"(?:destroy|exile) all (?:[^.]{0,20})?(?:creatures|artifacts|enchantments|nonland permanents)|(?:each|all) creatures? (?:gets?|get) -|(?:return|exile) all (?:[^.]{0,20})?creatures|damage to each creature|each creature deals", text)
+    scope = wipe_scope(text)
+    wipe = scope == 'creatures'
     ramp = not is_land and match(r"add \{|add (?:one|two|three) mana|search your library for[^.]{0,120}land|additional land|create[^.]*treasure token", text)
     draw = match(r"draw (?:a|two|three|four|five|six|seven|x|that many|cards? equal)|exile the top [^.]*may (?:play|cast)", text)
     evasive = match(r"\bflying\b|\btrample\b|\bmenace\b|can't be blocked", text)
@@ -164,6 +166,8 @@ def extract(raw, tribes):
         body = 1.5
     score = 2.7 + popularity
     score += .35 * interaction + .35 * wipe + .35 * draw + .25 * etb
+    if scope in ('limited', 'other'):
+        score += .10
     score += .25 * (ramp and cast_mv <= 3) + .18 * evasive + .2 * finisher
     score += .17 * min(3, len(enablers & payoffs))
     if creature: score += max(-.3, min(.35, .25 * (body - 1.6)))
@@ -188,6 +192,7 @@ def extract(raw, tribes):
                 front_unusable=bool(front_unusable),extra_deck=extra_deck,named_dependency=bool(named_dependency),
                 calibrated=name in CALIBRATION, mana_cost=mana_cost,
                 **({'narrow_subtypes':narrow} if narrow else {}),
+                **({'wipe_scope':scope} if scope else {}),
                 **casting,
                 **({'commander_setup':commander_setup} if commander_setup else {}),
                 **({'entry_risks':burden['risks']} if burden['risks'] else {}))

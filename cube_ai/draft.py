@@ -133,6 +133,11 @@ def draft_pod(catalog,rows,spec,rng,preferred_guilds=None,readiness_hands=40,_pa
     preferred=list(preferred_guilds) if preferred_guilds is not None else [rng.choice(GUILDS) for _ in pools]
     if len(preferred)!=spec.players or any(g not in GUILDS for g in preferred):raise ValueError('轮抓偏好色组必须与玩家数相同且均为有效双色')
     bucket_counts=[Counter() for _ in pools];land_counts=[0 for _ in pools];have_commanders=[False for _ in pools]
+    # Spend a small premium on the first playable mass answer in variety
+    # drafts. After three, leave some for other seats. This stays a soft
+    # preference because many answers are also creatures or modal spells.
+    variety=spec.mode=='commander' and spec.varied_play
+    wipe_counts=[0 for _ in pools]
     themes_by_seat=[set(spec.pair_themes.get(g,[])) for g in preferred]
     pair_picks=[set() for _ in pools] if mill_pair_enabled(spec) else None
     # A player can evaluate the same card several times in a pack. Cache only
@@ -149,6 +154,10 @@ def draft_pod(catalog,rows,spec,rng,preferred_guilds=None,readiness_hands=40,_pa
                     if not pack:break
                     g=preferred[seat];pool=pools[seat]
                     have_cmd=have_commanders[seat]
+                    wipe_bias=0.
+                    if variety:
+                        if not wipe_counts[seat]:wipe_bias=.40
+                        elif wipe_counts[seat]>=3:wipe_bias=-.35
                     memo=static[g]
                     def grade(r):
                         name=r['name']
@@ -175,10 +184,14 @@ def draft_pod(catalog,rows,spec,rng,preferred_guilds=None,readiness_hands=40,_pa
                         score,bucket,cmd,fit=base
                         if bucket is None:return score-.4*land_counts[seat]
                         pair=mill_pair_bonus(name,pair_picks[seat],drafting=True) if pair_picks is not None else 0.
+                        if wipe_bias and fit>0 and catalog.cards[name].get('wipe'):
+                            score+=wipe_bias
                         return score+(0 if have_cmd else cmd)+pair+fit-.1*bucket_counts[seat][bucket]
                     card=max(pack,key=grade);pack.remove(card);pool.append(card)
                     if pair_picks is not None and card['name'] in MILL_PAIR:pair_picks[seat].add(card['name'])
                     selected=catalog.cards[card['name']];bucket_counts[seat][selected['bucket']]+=1
+                    if variety and selected.get('wipe') and selected['kind']!='land' and spell_fits_deck(selected,g,spec.mode):
+                        wipe_counts[seat]+=1
                     land_counts[seat]+=card['role']=='Land'
                     have_commanders[seat]|=bool(automatic_commander(selected,spec) and selected['identity']==g)
         for memo in static.values():memo.clear()

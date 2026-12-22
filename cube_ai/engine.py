@@ -375,7 +375,9 @@ def audit(catalog,rows,spec,unresolved=None,strict=False):
         values=[fixing[c] for c in "WUBRG"]
         if max(values)-min(values)>4:issue("warning","fixing","各色修色地来源差超过 4")
     from .variety import variety_report
-    return dict(variety=variety_report(main,spec),total=len(rows),roles=dict(roles),main_colors=dict(colors),curve=dict(curve),casting_costs=casting_cost_report(main),
+    scopes=Counter(c.get('wipe_scope') for c in main)
+    wipe_breakdown=dict(creatures=role_counts['wipe'],limited=scopes['limited'],other=scopes['other'])
+    return dict(wipe_breakdown=wipe_breakdown,variety=variety_report(main,spec),total=len(rows),roles=dict(roles),main_colors=dict(colors),curve=dict(curve),casting_costs=casting_cost_report(main),
         role_counts=role_counts,density_targets=density_minima(spec,spec.size-spec.commanders-spec.lands),quality_by_group=mean,pairs=pairs,fixing=dict(fixing),
         eligible_commanders=sum(c["commander"] for c in cards),automatic_commanders=sum(automatic_commander(c,spec) for c in cards),issues=issues,
         hard_errors=sum(i["severity"]=="error" for i in issues),snapshot=catalog.snapshot,
@@ -406,6 +408,9 @@ def export_run(catalog,result):
             f"Cube Game Changers {len(b['game_changers'])}/{b['cube_gc_limit']}；实际每副牌的官方上限：{b['official_deck_gc_limit'] if b['official_deck_gc_limit'] is not None else '不限'}（含指挥官与地）。",
             b['limitation'],'','官方来源：',*['- '+url for url in b['sources']]])
     if not a["issues"]:lines.append("未发现当前检查器覆盖的约束问题。")
+    if a.get('wipe_breakdown'):
+        from .wipes import report_line
+        lines.extend(['',report_line(a['wipe_breakdown'],english=False)])
     if a.get('variety'):
         from .variety import report_lines
         lines.extend(report_lines(a['variety'],english=False))

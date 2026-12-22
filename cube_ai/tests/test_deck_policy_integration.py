@@ -112,7 +112,7 @@ def test_variety_usage_counts_actual_selected_commanders_and_role_gaps(fixture):
     assert len(decks)==15
 
 
-def test_variety_only_changes_commander_construction_after_drafting(fixture):
+def test_variety_preserves_pack_order_rng_and_deck_constraints(fixture):
     catalog,rows=fixture
     spec=BuildSpec.from_dict({'bracket':3,'varied_play':True,'deck_policy':'balanced'})
     changes=0
@@ -123,7 +123,9 @@ def test_variety_only_changes_commander_construction_after_drafting(fixture):
         b=draft_pod(catalog,rows,spec,other,readiness_hands=0)
         assert a['packs']==b['packs'] and rng.getstate()==other.getstate()
         for original,tuned in zip(a['decks'],b['decks']):
-            assert all(original[k]==tuned[k] for k in ['drafted','identity','land_count'])
+            assert len(original['drafted'])==len(tuned['drafted'])==60
+            if original['drafted']==tuned['drafted']:
+                assert all(original[k]==tuned[k] for k in ['identity','land_count'])
             assert tuned['commander'] in tuned['drafted'] and not tuned['bracket']['violations']
             assert len(tuned['spells'])+tuned['land_count']==59
             assert set(tuned['spells'])<=set(tuned['drafted'])
