@@ -1,5 +1,5 @@
 {
-  "version": "20261222-portable-ai",
+  "version": "20261223-portable-ai",
   "platform": "Windows 10/11 x64",
   "python": "3.13.16",
   "python_sha256": "97dae5274cc54867065e8d5a3226e48c35017ed332a0fdb0e27d5b5821961297",
@@ -67,7 +67,7 @@
     "preferences_included": false
   },
   "card_snapshot": "2026-10-08",
-  "application_version": "0.2.34",
-  "source_commit": "7a2143c393b61bf6e98254bb63c5ce61667782da",
-  "base_archive_sha256": "4903e7907b105f5d10fabfcf42609cd8a6e4b9ab9ef0f2d9d8029fbb8fbd6881"
+  "application_version": "0.2.35",
+  "source_commit": "2b7d4fcd74a1557b5a45f3f885c6ee5cd5bce5dd",
+  "base_archive_sha256": "01fa6838efb957d862bc03b6bd46e2c085a4460b5484283e4bb57123c7a8d8ae"
 }
