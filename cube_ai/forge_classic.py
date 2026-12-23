@@ -154,7 +154,10 @@ def simulate(catalog,rows,spec,pods=10,games_per_pod=8,clock_seconds=90,progress
             atomic_json(out/'report.json',result)
         text=(f'# Forge 传统轮抽对局报告\n\n- 引擎：{config["version"]}；每局两人、40 张、20 点生命\n'
               f'- 轮抽：{pods} 桌；每桌计划 {games_per_pod} 局；跳过配对 {skipped} 局\n'
-              f'- 正常完成：{summary["completed"]}/{len(records)} 局\n\n{result["limitation"]}\n\n## 每局记录\n\n')
+              f'- 正常完成：{summary["completed"]}/{len(records)} 局\n\n{result["limitation"]}\n\n')
+        if life:=forge.life_lines(summary,english=False):
+            text+='\n'.join(life)+'\n\n'
+        text+='## 每局记录\n\n'
         text+='\n'.join(f'- 桌 {r["pod"]+1} 局 {r["game"]+1}：{r["outcome"]}；胜者 {r["winner"]}；日志 [{r["log"]}]({r["log"]})' for r in records)
         if learning:=result.get('learning'):
             text+=f"\n\n## 两人对局累计学习记录\n\n可用 {learning['games']} 局，轮抽 {learning['independent_groups']} 桌，牌池来源 {learning['independent_cube_families']} 组。\n"

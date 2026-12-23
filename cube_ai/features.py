@@ -7,13 +7,16 @@ from .entry_costs import entry_burden
 from .commander_rules import eligible as commander_eligible,setup_requirements
 from .casting_costs import extract as casting_requirements
 
-VERSION = "ontology-1.8"
+VERSION = "ontology-1.9"
 FAST_MANA = set("Black Lotus|Lotus Petal|Mana Crypt|Mana Vault|Sol Ring|Chrome Mox|Mox Diamond|Mox Opal|Mox Amber|Mox Jasper|Lion's Eye Diamond|Jeweled Lotus|Grim Monolith|Simian Spirit Guide|Elvish Spirit Guide".split("|"))
 LOCKS = {"Stasis", "Winter Orb", "Static Orb", "Armageddon", "Ravages of War", "Jokulhaups", "Worldfire"}
 COMBOS = [
     ["Exquisite Blood", "Sanguine Bond"], ["Exquisite Blood", "Vito, Thorn of the Dusk Rose"],
     ["Dualcaster Mage", "Twinflame"], ["Dualcaster Mage", "Heat Shimmer"],
     ["Kiki-Jiki, Mirror Breaker", "Zealous Conscripts"], ["Kiki-Jiki, Mirror Breaker", "Felidar Guardian"],
+    # Optional repeatable blinks can trap the native AI even without a payoff.
+    ["Felidar Guardian", "Wispweaver Angel"], ["Felidar Guardian", "Restoration Angel"],
+    ["Felidar Guardian", "Saheeli Rai"],
     ["Splinter Twin", "Deceiver Exarch"], ["Thassa's Oracle", "Demonic Consultation"],
     ["Thassa's Oracle", "Tainted Pact"], ["Heliod, Sun-Crowned", "Walking Ballista"],
     ["Peregrine Drake", "Deadeye Navigator"], ["Isochron Scepter", "Dramatic Reversal"],

@@ -16,15 +16,16 @@ def catalog():
 
 
 @pytest.mark.parametrize('scope,names',[
-    ('creatures', ['Damn', 'Cyclonic Rift', 'Winds of Abandon', 'Evacuation',
+    ('creatures', ['Living Death', 'Living End', 'Bringer of the Last Gift', 'Single Combat',
+                   'Cataclysmic Gearhulk', 'Promise of Loyalty', 'Damn', 'Cyclonic Rift', 'Winds of Abandon', 'Evacuation',
                    'Aetherize', 'Aetherspouts', 'Kederekt Leviathan', 'All Is Dust',
                    'Oblivion Stone', 'Ugin, the Spirit Dragon', 'Gaze of Granite',
                    'Toxic Deluge', 'Blasphemous Act', 'Austere Command', 'Fiery Confluence',
                    'Ezuri\'s Predation', 'Phyrexian Scriptures', 'Earthquake']),
     ('limited', ['Hurricane','Whirlwind','Pest Control','Golgari Charm','Blazing Volley',
                  'Wirefly Hive','Borrowing the East Wind',"Tsabo's Decree"]),
-    ('other', ['Fracturing Gust','Dismantling Wave','Meltdown']),
-    (None, ['Rakdos Charm','Day of the Dragons',"Lae'zel's Acrobatics",'Turn to Slag',
+    ('other', ['Fracturing Gust','Dismantling Wave','Meltdown','Scrap Mastery','Wave of Vitriol']),
+    (None, ['Fleshbag Marauder','Global Ruin','Epicenter','Rakdos Charm','Day of the Dragons',"Lae'zel's Acrobatics",'Turn to Slag',
             'Corrosive Ooze','Golden Argosy','Mass Polymorph','Cathedral Membrane'])
 ])
 def test_catalog_wipe_matches_oracle_and_feature_vector(catalog,scope,names):
@@ -81,3 +82,14 @@ def test_late_wipes_are_a_preference_not_a_cap(catalog,monkeypatch):
         return [d['drafted'][:4] for d in result['decks']]
     assert picks(3.25)==[names[:3]+['Opt']]*2
     assert picks(3.75)==[names[:4]]*2
+
+
+@pytest.mark.parametrize('partner',['Wispweaver Angel','Restoration Angel','Saheeli Rai'])
+def test_automatic_cube_rejects_felidar_loops_unless_opted_in(catalog,partner):
+    rows=[dict(name=n,role='Main') for n in ['Felidar Guardian',partner]]
+    checked=audit(catalog,rows,BuildSpec())
+    assert any(i['code']=='combo' and partner in i['cards'] for i in checked['issues'])
+    assert not any(i['code']=='combo' for i in audit(catalog,rows,BuildSpec(allow_infinite_combos=True))['issues'])
+    # Restoration Angel cannot blink the other Angel.
+    rows=[dict(name=n,role='Main') for n in ['Wispweaver Angel','Restoration Angel']]
+    assert not any(i['code']=='combo' for i in audit(catalog,rows,BuildSpec())['issues'])

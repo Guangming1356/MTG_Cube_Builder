@@ -18,6 +18,9 @@
     'Continue with ChatGPT':'使用 ChatGPT 继续'
   };
   const dynamicRules = [
+    [/^可追踪胜局 (\d+)\/(\d+)。从全桌第 (\d+) 回合结束后开始，按胜者自己的回合开始时统计。$/, (_,n,w,t) => `Usable wins ${n}/${w}. Measurements begin after table turn ${t}, at the start of each winner’s own turns.`],
+    [/^有 (\d+) 局胜者曾落后至少 (\d+) 点生命，有 (\d+) 局曾剩 (\d+) 点或更少。$/, (_,a,g,b,l) => `Wins after trailing by at least ${g} life (${a}). Wins after dropping to ${l} life or less (${b}).`],
+    [/^第 (\d+) 桌第 (\d+) 局。第 (\d+) 回合胜者剩 (\d+) 点生命，落后 (\d+) 点。$/, (_,p,g,t,l,d) => `Pod ${p}, game ${g}. On turn ${t} the winner had ${l} life and trailed by ${d}.`],
     [/^主牌有 (\d+) 张群体生物解牌，另有 (\d+) 张范围有限、(\d+) 张只处理非生物。只有第一类计入扫场下限，实际效果取决于费用、时机和场面。$/, (_,creatures,limited,other) => `Mass creature removal in the main pool (${creatures}), narrow effects (${limited}), other permanent types (${other}). Only the first group counts toward the wipe minimum. Mana, timing and board state matter.`],
     [/^双色牌组中，(\d+) \/ (\d+) 副选入了能覆盖两色的地。包含找地地，部分地的产色取决于场面。$/, (_,both,total) => `${both} of ${total} two-color decks included a land covering both colors. This includes fetch lands. Some sources depend on the board.`],
     [/^实际选用 (\d+) 位指挥官 · 最常用的前五位占 (\d+) \/ (\d+) 副$/, (_,unique,top,total) => `${unique} distinct commanders · Top five used in ${top} of ${total} decks`],

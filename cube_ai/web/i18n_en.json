@@ -1,4 +1,8 @@
 {
+  "超时对局出现反复离场再进场的循环": "A timed-out game contained a repeated blink loop",
+  "检查 Felidar Guardian 与天使的互相指定。关闭允许无限组合后重新构筑，可避开这类已知循环。": "Check repeated targeting between Felidar Guardian and an Angel. Rebuild with infinite combos disabled to avoid known loops.",
+  "胜者血量回顾": "Winner life totals",
+  "两项可重叠，血量只能反映部分局势。": "Counts may overlap. Life totals show only part of the board state.",
   "选入的地无法支付指挥官的雪境费用": "Selected lands cannot pay the commander’s snow cost.",
   "牌池中的雪境地不足以支付这些咒语的雪境费用。自动补入的基本地不提供雪境法术力。": "The pool has too few snow lands to pay these spells’ snow costs. Automatically added basics do not provide snow mana.",
   "两人对局累计学习记录": "Cumulative learning from two-player games",

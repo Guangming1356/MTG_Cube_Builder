@@ -21,7 +21,12 @@ _LIMIT = re.compile(r"^ (?:named |of that type|with horsemanship|chosen this way
 _OVERLOAD = re.compile(r"\b(?:destroy|return|exile) target (?:nonland permanent|creature)\b(?! you (?:own|control))")
 _SPECIAL = re.compile(
     r"each creature deals damage to itself equal to its power|"
-    r"each player sacrifices all (?:nonland )?(?:creatures|permanents) they control|"
+    # Group sacrifice may follow a mass exile from graveyards (Living Death)
+    # or a choice of survivors. Tie the subject to the same Oracle sentence.
+    r"each (?:player|opponent) (?:[^.\n]{1,145}, then )?sacrifices all "
+    r"(?:other )?(?:nonland )?(?:creatures|permanents) they control|"
+    r"each (?:player|opponent) (?:chooses|puts) [^.\n]{0,100}?"
+    r"\b(?:creatures?|permanents?)\b[^.\n]{0,100}?(?:, then| and) sacrifices the rest|"
     r"for each attacking creature, its owner puts it on|"
     r"for each creature your opponents control, create [^.]+\. each of those tokens fights")
 
@@ -34,7 +39,8 @@ def wipe_scope(text):
         return 'creatures'
     if _SPECIAL.search(t):
         return 'creatures'
-    limited=other=False
+    limited=False
+    other=bool(re.search(r"each (?:player|opponent) (?:[^.\n]{1,145}, then )?sacrifices all (?:artifacts|enchantments)\b",t))
     for match in _MASS.finditer(t):
         scope,tail=match.groups()
         if _ONLY_OWN.match(tail) or _EXCLUDE.match(tail):

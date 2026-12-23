@@ -73,7 +73,15 @@ from cube_ai.design import applicable_themes,design_bonus
 from cube_ai.features import VERSION as FEATURE_VERSION
 assert not any(n=='scipy' or n.startswith('scipy.') for n in sys.modules)
 c=Catalog();pairs=name_pairs();index=card_index(configuration())
-assert FEATURE_VERSION=='ontology-1.8'
+assert FEATURE_VERSION=='ontology-1.9'
+from cube_ai.engine import completes_combo
+assert completes_combo(['Felidar Guardian','Wispweaver Angel'])
+assert not completes_combo(['Restoration Angel','Wispweaver Angel'])
+from cube_ai.life_review import winner_life
+test_log=chr(10).join([f'Turn: Turn {i} (Ai({1 if i%2 else 2})-{"a" if i%2 else "b"})' for i in range(1,9)]+['Life: Life: Ai(1)-a 20 > 5','Turn: Turn 9 (Ai(1)-a)'])
+assert winner_life(test_log,['a','b'],'a',20)['largest_gap']==dict(turn=9,life=5,gap=15)
+assert all(c.cards[n]['wipe'] for n in ['Living Death','Living End','Single Combat','Cataclysmic Gearhulk'])
+assert not any(c.cards[n]['wipe'] for n in ['Fleshbag Marauder','Scrap Mastery','Global Ruin'])
 assert all(c.cards[n]['wipe'] for n in ['Cyclonic Rift','Winds of Abandon','Oblivion Stone','Aetherize'])
 assert not any(c.cards[n]['wipe'] for n in ['Rakdos Charm','Day of the Dragons','Fracturing Gust','Whirlwind'])
 assert c.cards['Whirlwind']['wipe_scope']=='limited' and c.cards['Fracturing Gust']['wipe_scope']=='other'
@@ -273,7 +281,7 @@ print(json.dumps(dict(front_aliases=len(pairs),trace_names=len(trace_name_pairs(
                     lazy_solver_import=True,full_cube_generation=True,calibration_reference_validation=True,blocker_display_validation=True,
                     colorless_preference_validation=True,commander_mana_validation=True,paper_release_validation=True,
                     scoped_rules_validation=True,catalog_cache_format_validation=True,early_result_recording_validation=True,
-                    deck_policy_validation=True,entry_cost_validation=True,commander_selection_validation=True,mana_payment_validation=True,readiness_stream_validation=True,rules_scope_validation=True,classic_forge_validation=True,classic_learning_validation=True,vintage_pair_validation=True,subtype_validation=True,sacrifice_validation=True,variety_validation=True,commander_usage_validation=True,fixing_validation=True,wipe_validation=True)
+                    deck_policy_validation=True,entry_cost_validation=True,commander_selection_validation=True,mana_payment_validation=True,readiness_stream_validation=True,rules_scope_validation=True,classic_forge_validation=True,classic_learning_validation=True,vintage_pair_validation=True,subtype_validation=True,sacrifice_validation=True,variety_validation=True,commander_usage_validation=True,fixing_validation=True,wipe_validation=True,life_review_validation=True)
         args.out.write_text(json.dumps(report,indent=2),encoding='utf8');print(json.dumps(report),flush=True)
     finally:
         if url:

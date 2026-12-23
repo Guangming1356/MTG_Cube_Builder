@@ -171,9 +171,19 @@ def test_current_frozen_candidate_conserves_hard_constraints(cards):
             old=dict(card);old.pop('cast_mv',None)
             old['bucket']=str(max(1,int(old['mv']))) if old['mv']<5 else '5+'
             old_catalog.cards[name]=old
-    assert audit(old_catalog,n['cards'],BuildSpec.from_dict(historical),strict=True)['hard_errors']==0
+    # Both frozen lists contain the same loop first recognized in 0.2.38.
+    # Require the current audit to find that exact pair. Check the original
+    # experiment separately under its historical list of known combos.
+    from cube_ai.features import COMBOS
+    pair=['Felidar Guardian','Wispweaver Angel']
+    for rows in (b['cards'],n['cards']):
+        findings=audit(old_catalog,rows,BuildSpec.from_dict(historical),strict=True)['issues']
+        assert [i['cards'] for i in findings if i['code']=='combo']==[pair]
+    with patch('cube_ai.engine.COMBOS',[combo for combo in COMBOS if combo!=pair]):
+        assert audit(old_catalog,n['cards'],BuildSpec.from_dict(historical),strict=True)['hard_errors']==0
     current=audit(cards,n['cards'],BuildSpec.from_dict(historical),strict=True)
-    assert all(i['code']=='curve_quota' for i in current['issues'] if i['severity']=='error')
+    assert all(i['code']=='curve_quota' or (i['code']=='combo' and i['cards']==pair)
+               for i in current['issues'] if i['severity']=='error')
     for a,z in zip(b['cards'],n['cards']):
         old,new=old_catalog.cards[a['name']],old_catalog.cards[z['name']]
         assert old['identity']==new['identity'] and old['bucket']==new['bucket']

@@ -1,5 +1,6 @@
 """Native Forge AI games. Outcomes come exclusively from the rules engine."""
 import hashlib
+from itertools import islice
 from contextlib import contextmanager
 import json
 import os
@@ -16,6 +17,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .life_review import annotate, summarize_life, report_lines as life_lines
 from .config import ROOT
 from .draft import draft_pod
 from .engine import audit
@@ -237,6 +239,17 @@ def diagnose_log(log):
     if 'TimeoutException' in log.split('Stopping slow match as draw',1)[0]:
         add('ai_choice_timeout','Forge AI 的单次行动选择超时',
             '这与整局时限不同。可能是复杂决策或异常循环，不能把日志最后的胜者直接视为可靠实战证据。')
+    if 'Stopping slow match as draw' in log and 'Felidar Guardian' in log:
+        for angel in ('Wispweaver Angel','Restoration Angel'):
+            if angel not in log:
+                continue
+            def repeated(source,target):
+                events=re.finditer(r'^Resolve Stack: When '+source+r' enters,[^\n]{0,250}?Targeting: \[\['+target+r' \(',log,re.M)
+                return next(islice(events,7,8),None) is not None
+            if repeated('Felidar Guardian',angel) and repeated(angel,'Felidar Guardian'):
+                add('repeated_blink','超时对局出现反复离场再进场的循环',
+                    '检查 Felidar Guardian 与天使的互相指定。关闭允许无限组合后重新构筑，可避开这类已知循环。')
+                break
     apis=sorted(set(re.findall(r'No AI assigned for API: (\w+)',log)))
     if apis:
         add('missing_ai_api','引擎提示缺少 AI 驾驶逻辑：'+', '.join(apis[:8]),
@@ -318,7 +331,7 @@ def _cached_battle(config,deck_dir,order,seed,clock_seconds,out,log_name):
                 (out/log_name).write_text(cached['log'],encoding='utf8')
                 value=dict(stored,**parsed)
                 value.update(log=log_name,wall_seconds=0.0,cache_hit=True,original_wall_seconds=stored.get('wall_seconds'))
-                return value
+                return annotate(value,cached['log'],order,config.get('game_format','Commander'))
     record=_run_battle(config,deck_dir,order,seed,clock_seconds,out,log_name)
     record['cache_hit']=False
     if cache_key and record['outcome'] in {'win','draw'}:
@@ -344,7 +357,7 @@ def _run_battle(config,deck_dir,order,seed,clock_seconds,out,log_name):
             value.update(order=order,seed=seed,log=log_name,**parse_log(log,value['returncode'],timeout))
             if value['outcome']=='win' and value['winner'] not in order:
                 value.update(outcome='unrecognized',error='获胜牌组与提交牌组不匹配',winner=None)
-            return value
+            return annotate(value,log,order,'Commander')
         except WorkerUnavailable as e:
             fallback=str(e) # Startup unavailable: the untouched native CLI is the fallback.
     from .java_launcher import argument
@@ -372,7 +385,7 @@ def _run_battle(config,deck_dir,order,seed,clock_seconds,out,log_name):
         returncode=code,**parse_log(log,code,timeout))
     if record['outcome']=='win' and record['winner'] not in order:
         record.update(outcome='unrecognized',error='获胜牌组与提交牌组不匹配',winner=None)
-    return record
+    return annotate(record,log,order,config.get('game_format','Commander'))
 
 def summarize(records,pods):
     outcomes=Counter(r['outcome'] for r in records);groups=defaultdict(Counter)
@@ -387,7 +400,7 @@ def summarize(records,pods):
     independent={g:len({p['pod'] for p in pods if p.get('pod') in completed_pods and
         any(d.get('buildable') and d.get('identity')==g for d in p['decks'])}) for g in groups}
     diagnostics=Counter(finding['code'] for record in records for finding in record.get('diagnostics',[]))
-    return dict(outcomes=dict(outcomes),games=len(records),completed=outcomes['win']+outcomes['draw'],diagnostics=dict(diagnostics),
+    return dict(life_review=summarize_life(records),outcomes=dict(outcomes),games=len(records),completed=outcomes['win']+outcomes['draw'],diagnostics=dict(diagnostics),
         executed_games=sum(not r.get('cache_hit') for r in records),reused_games=sum(bool(r.get('cache_hit')) for r in records),
         completed_draft_pods=len(completed_pods),independent_pods_by_guild=independent,
         guilds={g:dict(c,win_rate=round(c['wins']/c['appearances'],3),wilson95=wilson(c['wins'],c['appearances'])) for g,c in sorted(groups.items())},
@@ -470,7 +483,10 @@ def simulate(catalog,rows,spec,pods=10,games_per_pod=3,clock_seconds=90,progress
             limitation='真实 Forge 规则引擎对局，使用 Forge 原生 AI。胜率反映这套抓牌、组牌与驾驶策略；原生 AI 对控制、组合技和多人政治有偏差。小样本及同桌重复对局不能证明色组平衡；Wilson 区间仅为描述性参考。超时与引擎错误不计作正常和局或胜负。')
         (out/'report.json').write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8')
         (out/'cube.json').write_text(json.dumps(dict(cards=rows,spec=spec.to_dict()),ensure_ascii=False,indent=2),encoding='utf-8')
-        text=f'# Forge 实战报告\n\n- 引擎：{config["version"]}，Forge 原生 AI\n- 轮抓：{pods} 桌；每桌 {games_per_pod} 局，轮换三个座位\n- 牌组：60 张含指挥官，基本地自由补入，40 点生命\n- 正常完成：{result["summary"]["completed"]}/{len(records)} 局\n- 结果：{json.dumps(result["summary"]["outcomes"],ensure_ascii=False)}\n\n{result["limitation"]}\n\n## 每局记录\n\n'
+        text=f'# Forge 实战报告\n\n- 引擎：{config["version"]}，Forge 原生 AI\n- 轮抓：{pods} 桌；每桌 {games_per_pod} 局，轮换三个座位\n- 牌组：60 张含指挥官，基本地自由补入，40 点生命\n- 正常完成：{result["summary"]["completed"]}/{len(records)} 局\n- 结果：{json.dumps(result["summary"]["outcomes"],ensure_ascii=False)}\n\n{result["limitation"]}\n\n'
+        if life:=life_lines(result['summary'],english=False):
+            text+='\n'.join(life)+'\n\n'
+        text+='## 每局记录\n\n'
         text+='\n'.join(f'- 桌 {r["pod"]+1} 局 {r["game"]+1}：{r["outcome"]}；胜者 {r["winner"]}；回合 {r["turns"]}；日志 [{r["log"]}]({r["log"]})' for r in records)
         (out/'report.md').write_text(text+'\n',encoding='utf-8')
         with zipfile.ZipFile(out/'evidence.zip','w',zipfile.ZIP_DEFLATED) as archive:
