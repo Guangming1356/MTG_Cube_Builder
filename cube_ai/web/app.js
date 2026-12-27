@@ -92,6 +92,14 @@ $('analyze').onclick=()=>guard(async()=>{setCube(await api('/api/analyze',{spec:
 $('upload').onchange=async()=>{try{const file=$('upload').files[0];if(file){const t=await file.text();if(file.name.endsWith('.json')){const j=JSON.parse(t);if(!j.cards||!j.spec)throw Error('请选择本工具导出的 cube.json');fillSpec(j.spec);setCube(await analyzeRows(j.cards));view('report');}else $('import-text').value=t;}}catch(e){notice(e.message,true);}};
 $('load-example').onclick=()=>guard(async()=>{const run=$('runs').value;if(run){const j=await api(`/exports/${encodeURIComponent(run)}/cube.json`);fillSpec(j.spec);const c=await analyzeRows(j.cards);c.run_id=run;c.solver=j.solver;c.provenance=j.provenance;setCube(c);}else{const id=$('examples').value;if(!id)throw Error('请选择一套牌表');const {text}=await api('/api/example?id='+encodeURIComponent(id));$('import-text').value=text;setCube(await api('/api/analyze',{spec:spec(),text}));}view('report');notice('已载入牌表。');});
 $('runs').onchange=()=>{if($('runs').value)$('examples').value='';};$('examples').onchange=()=>{if($('examples').value)$('runs').value='';};
+function renderCombatMix(mix){
+  if(!mix)return '';
+  const rows=Object.entries(mix).sort((a,b)=>b[1].decks-a[1].decks||a[0].localeCompare(b[0]));
+  const body=rows.map(([color,d])=>`<tr><td>${esc(color)}</td><td>${Number(d.decks)}</td><td>${Number(d.creatures).toFixed(1)}</td><td>${Number(d.gear).toFixed(1)}</td><td>${Number(d.pressure).toFixed(1)}</td><td>${Number(d.heavy)}</td></tr>`).join('');
+  return `<details><summary>实际成牌的生物与装备</summary>
+    <p class="sub">按最终颜色身份统计，不含指挥官。需佩戴者的装备不含自带生物的牌。进攻支援包括部分攻击铺场、全队连击和额外战斗效果。</p>
+    <div class="table-wrap"><table><thead><tr><th>最终色组</th><th>牌组数</th><th>平均生物</th><th>平均需佩戴者的装备</th><th>平均进攻支援</th><th>带至少五张此类装备的牌组</th></tr></thead><tbody>${body}</tbody></table></div></details>`;
+}
 function renderStress(s){
   const groups=Object.entries(s.guilds||{}).map(([guild,value])=>{
     const sample=value.decks?`${value.decks} / ${(value.buildable_rate*100).toFixed(0)}%`:'尚无样本';
@@ -103,6 +111,7 @@ function renderStress(s){
     <div class="table-wrap"><table><thead><tr><th>预设色组</th><th>样本 / 可组牌率</th><th>第 1 / 2 / 3 / 4 回合法术力准备度</th></tr></thead><tbody>${groups}</tbody></table></div>
     ${s.bracket_check?.target?`<p>Bracket ${s.bracket_check.target} 构筑限制检查：${s.bracket_check.decks_checked} 副牌 · ${s.bracket_check.violations} 副违规 · 每副牌最多观察到 ${s.bracket_check.max_deck_game_changers} 张 Game Changers。</p>`:''}
     ${s.commander_usage?`<details><summary>实际选用 ${s.commander_usage.distinct} 位指挥官 · 最常用的前五位占 ${s.commander_usage.most_used.reduce((sum,row)=>sum+row.decks,0)} / ${s.commander_usage.decks} 副</summary><ul data-user-content>${s.commander_usage.most_used.map(row=>`<li>${esc(row.name)} × ${row.decks}</li>`).join('')}</ul></details>`:''}
+    ${renderCombatMix(s.combat_mix)}
     ${s.fixing_coverage?`<p>双色牌组中，${s.fixing_coverage.both_colors} / ${s.fixing_coverage.two_color} 副选入了能覆盖两色的地。包含找地地，部分地的产色取决于场面。</p>`:''}
     ${s.role_gaps?.decks?`<p>组好的 ${s.role_gaps.decks} 副牌中，${s.role_gaps.no_wipe} 副没有扫场，${s.role_gaps.no_finisher} 副没有终结手段。按牌张标签估计。</p>`:''}
     ${s.component_check?`<p>实际组牌中 ${s.component_check.decks_with_incomplete_packages} / ${s.component_check.decks} 副的牺牲或返场组件需要复核。</p>`:''}

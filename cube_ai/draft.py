@@ -4,6 +4,7 @@ import random
 import re
 from collections import Counter
 from functools import lru_cache
+from .combat import needs_wearer,pressure,combat_values
 from .config import GUILDS
 from .brackets import DeckRules, card_reasons, deck_report
 from .commander_rules import automatic as automatic_commander,messages as commander_messages
@@ -138,7 +139,9 @@ def draft_pod(catalog,rows,spec,rng,preferred_guilds=None,readiness_hands=40,_pa
     # preference because many answers are also creatures or modal spells.
     variety=spec.mode=='commander' and spec.varied_play
     wipe_counts=[0 for _ in pools]
+    gear_counts=[0 for _ in pools]
     themes_by_seat=[set(spec.pair_themes.get(g,[])) for g in preferred]
+    gear_limits=[3 if 'equipment' in themes else 2 for themes in themes_by_seat]
     pair_picks=[set() for _ in pools] if mill_pair_enabled(spec) else None
     # A player can evaluate the same card several times in a pack. Cache only
     # the part independent of earlier picks. Commander, pair, land and curve
@@ -158,6 +161,7 @@ def draft_pod(catalog,rows,spec,rng,preferred_guilds=None,readiness_hands=40,_pa
                     if variety:
                         if not wipe_counts[seat]:wipe_bias=.40
                         elif wipe_counts[seat]>=3:wipe_bias=-.35
+                    gear_limit=gear_limits[seat]
                     memo=static[g]
                     def grade(r):
                         name=r['name']
@@ -172,16 +176,21 @@ def draft_pod(catalog,rows,spec,rng,preferred_guilds=None,readiness_hands=40,_pa
                                 if spec.mode=='commander':
                                     if not _identity_fits(c['identity'],g):score=-4.
                                     elif fixing.issuperset(g):score=4.9
-                                base=(score,None,0,0)
+                                base=(score,None,0,0,False)
                             else:
                                 fits=spell_fits_deck(c,g,spec.mode)
                                 signal=.18*len(themes_by_seat[seat] & set(c['enablers']+c['payoffs']))
                                 cmd=1.8 if spec.mode=='commander' and automatic_commander(c,spec) and c['identity']==g else 0
                                 # Ordinary free basics do not pay snow costs.
                                 penalty=2.0 if snow_cost(c) else 0.
-                                base=(draft_score(c,spec)+signal-penalty,c['bucket'],cmd,1.4 if fits else -2.5)
+                                gear=variety and fits and needs_wearer(c)
+                                if variety and fits and 'combat' in themes_by_seat[seat]:
+                                    signal+=pressure(c)*.85
+                                base=(draft_score(c,spec)+signal-penalty,c['bucket'],cmd,1.4 if fits else -2.5,gear)
                             memo[name]=base
-                        score,bucket,cmd,fit=base
+                        score,bucket,cmd,fit,gear=base
+                        if gear and gear_counts[seat]>=gear_limit:
+                            score-=.55
                         if bucket is None:return score-.4*land_counts[seat]
                         pair=mill_pair_bonus(name,pair_picks[seat],drafting=True) if pair_picks is not None else 0.
                         if wipe_bias and fit>0 and catalog.cards[name].get('wipe'):
@@ -190,6 +199,10 @@ def draft_pod(catalog,rows,spec,rng,preferred_guilds=None,readiness_hands=40,_pa
                     card=max(pack,key=grade);pack.remove(card);pool.append(card)
                     if pair_picks is not None and card['name'] in MILL_PAIR:pair_picks[seat].add(card['name'])
                     selected=catalog.cards[card['name']];bucket_counts[seat][selected['bucket']]+=1
+                    # A piece that provides its own body does not compete for
+                    # another creature. Recheck the premium after each pick.
+                    if memo[card['name']][4]:
+                        gear_counts[seat]+=1
                     if variety and selected.get('wipe') and selected['kind']!='land' and spell_fits_deck(selected,g,spec.mode):
                         wipe_counts[seat]+=1
                     land_counts[seat]+=card['role']=='Land'
@@ -260,6 +273,7 @@ def build_deck(catalog,names,spec,rng,guild,seat=0,*,readiness_hands=40,_rules=N
                         and land_fixing_colors(cards[n]).intersection(identity)]
             supply[identity]=snow_sources(cards,pool_lands)
     by_identity={}
+    bonuses={}
     best=None
     choices=[] if spec.mode=='commander' and spec.varied_play else None
     for commander in commands:
@@ -270,6 +284,10 @@ def build_deck(catalog,names,spec,rng,guild,seat=0,*,readiness_hands=40,_rules=N
             if identity not in by_identity:
                 by_identity[identity]=[n for n in playable if _identity_fits(cards[n]['identity'],identity)
                                        and (not snow or snow.get(n,0)<=supply[identity])]
+                pool=by_identity[identity]
+                bonus=bonuses[identity]=combat_values(pool,cards,spec,identity)
+                if bonus:
+                    pool.sort(key=lambda n:(-values[n]-bonus.get(n,0),costs[n],n))
             spells=rules.select([commander['name']],(n for n in by_identity[identity] if n!=commander['name']))
         else:
             spells=rules.select([],playable if not snow else
@@ -282,7 +300,12 @@ def build_deck(catalog,names,spec,rng,guild,seat=0,*,readiness_hands=40,_rules=N
         land_target=max(22,min(28,round(23+(avg-2.5)*2-min(cheap_ramp,6)*.25))) if target==60 else 17
         needed=min(len(spells),target-land_target-int(bool(commander)))
         commander_quality=commander['quality'] if commander else 0
-        score=(round(sum(values[n] for n in spells[:needed])+commander_quality,6),commander_quality)
+        # Compare the same utility that selected the spells. A lower raw
+        # score for a supported combat card must not silently force a pivot.
+        score_total=sum(values[n] for n in spells[:needed])+commander_quality
+        if bonus:=bonuses.get(identity):
+            score_total+=sum(bonus.get(n,0) for n in spells[:needed])
+        score=(round(score_total,6),commander_quality)
         if choices is None and best and score<=best[0]:continue
         candidate=(score,commander,identity,spells[:needed])
         if not best or score>best[0]:best=candidate
@@ -353,6 +376,8 @@ def stress_test(catalog,rows,spec,trials=100,progress=lambda x:None):
     commander_counts=Counter()
     checked_roles=no_wipe=no_finisher=0
     two_color=fixed=0
+    combat_counts={}
+    combat_tags={}
     mill_pair=None
     if mill_pair_enabled(spec) and MILL_PAIR.keys() <= {r['name'] for r in rows}:
         mill_pair=dict(drafted_together=0,played_together=0,played_single=0)
@@ -375,6 +400,20 @@ def stress_test(catalog,rows,spec,trials=100,progress=lambda x:None):
                     fixed+=any(land_fixing_colors(catalog.cards[n]).issuperset(deck['identity'])
                                for n in deck['lands'])
                 selected=[catalog.cards[n] for n in deck['spells']]
+                if spec.mode=='commander' and deck.get('identity'):
+                    # Group by the actual build, not the bot's initial preference.
+                    # Count spells only, as the commander is always available.
+                    lane=combat_counts.setdefault(deck['identity'],Counter())
+                    gear=bodies=threats=0
+                    for card in selected:
+                        name=card['name']
+                        if name not in combat_tags:
+                            combat_tags[name]=(needs_wearer(card),bool(card.get('creature')),bool(pressure(card)))
+                        equipment,creature,threat=combat_tags[name]
+                        gear+=equipment
+                        bodies+=creature
+                        threats+=threat
+                    lane.update(decks=1,gear=gear,creatures=bodies,pressure=threats,heavy=gear>=5)
                 if deck.get('commander'):selected.append(catalog.cards[deck['commander']])
                 no_wipe+=not any(card.get('wipe') for card in selected)
                 no_finisher+=not any(card.get('finisher') for card in selected)
@@ -410,6 +449,9 @@ def stress_test(catalog,rows,spec,trials=100,progress=lambda x:None):
                     stream_version=READINESS_STREAM,sampling_version=OPENING_SAMPLER,hands_per_deck=40,cards_per_hand=11,casting_version=CASTING_VERSION),
                 commander_usage=dict(distinct=len(commander_counts),decks=sum(commander_counts.values()),
                     most_used=[dict(name=name,decks=number) for name,number in commander_counts.most_common(5)]) if commander_counts else None,
+                combat_mix={g:dict(decks=d['decks'],heavy=d['heavy'],**{
+                    k:round(d[k]/d['decks'],2) for k in ('gear','creatures','pressure')})
+                    for g,d in sorted(combat_counts.items())} or None,
                 fixing_coverage=dict(two_color=two_color,both_colors=fixed) if two_color else None,
                 role_gaps=dict(decks=checked_roles,no_wipe=no_wipe,no_finisher=no_finisher),
                 mill_pair=mill_pair,component_check=dict(decks=valid_count,decks_with_incomplete_packages=incomplete_packages,

@@ -1,6 +1,7 @@
 """Optional draft variety within the normal construction constraints."""
 import hashlib
 import re
+from .combat import combat_bonus
 from .casting_costs import curve_value
 from .design import package_roles
 
@@ -48,7 +49,7 @@ def variety_bonus(card,spec):
     # Stable across process restarts and independent of candidate traversal order.
     key=f"{spec.seed}|{card['name']}".encode()
     tie=int.from_bytes(hashlib.blake2s(key,digest_size=4).digest(),'big') / 2**32
-    return (.20*(tie-.5) + .20*bool(routes(card,spec)) + .17*options(card)
+    return (combat_bonus(card,spec) + .20*(tie-.5) + .20*bool(routes(card,spec)) + .17*options(card)
             - .15*bool(_GIFT.search(card.get('text',''))))
 
 def variety_report(main,spec):

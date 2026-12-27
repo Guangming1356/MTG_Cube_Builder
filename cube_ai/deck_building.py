@@ -6,6 +6,7 @@ from .brackets import DeckRules,deck_report,is_gc
 from .design import deck_design_report,package_roles
 from .draft import opening_test,spell_fits_deck
 from .casting_costs import curve_value
+from .combat import combat_values
 from .mana import snow_cost,snow_sources
 from .draft_strength import draft_score,mill_pair_enabled,MILL_PAIR
 
@@ -40,6 +41,9 @@ def revise(catalog,deck,spec,variant='balanced',*,evaluate=True,_rules=None):
     if any(snow_cost(cards[n]) for n in candidates):
         available=snow_sources(cards,deck['lands'])
         candidates=[n for n in candidates if snow_cost(cards[n])<=available or n in selected]
+    combat=combat_values(candidates,cards,spec,deck['identity'])
+    def priority(name):
+        return draft_score(cards[name],spec)+combat.get(name,0)
     vectors={name:roles(cards[name]) for name in candidates}
     counts=Counter()
     for name in selected:counts.update(vectors[name])
@@ -77,9 +81,9 @@ def revise(catalog,deck,spec,variant='balanced',*,evaluate=True,_rules=None):
         swapped=False
         for goal in (['low'] if low_need else [])+(['high'] if high_need else []):
             incoming=sorted((name for name in candidates if name not in selected and (vectors[name]['low'] if goal=='low' else not vectors[name]['high'])),
-                            key=lambda name:(-draft_score(cards[name],spec),curve_value(cards[name]),name))
+                            key=lambda name:(-priority(name),curve_value(cards[name]),name))
             outgoing=sorted((name for name in selected if not vectors[name]['low'] and (True if goal=='low' else vectors[name]['high'])),
-                            key=lambda name:(not vectors[name]['high'],draft_score(cards[name],spec),-curve_value(cards[name]),name))
+                            key=lambda name:(not vectors[name]['high'],priority(name),-curve_value(cards[name]),name))
             for add in incoming:
                 if any(exchange(add,remove) for remove in outgoing):swapped=True;break
             if swapped:break

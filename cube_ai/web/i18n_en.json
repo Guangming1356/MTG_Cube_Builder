@@ -1,4 +1,12 @@
 {
+  "实际成牌的生物与装备": "Creatures and Equipment in finished decks",
+  "按最终颜色身份统计，不含指挥官。需佩戴者的装备不含自带生物的牌。进攻支援包括部分攻击铺场、全队连击和额外战斗效果。": "Grouped by final color identity, excluding commanders. Equipment that provides a creature is excluded from the gear count. Attack support includes selected token makers, team double strike and extra combat effects.",
+  "最终色组": "Final colors",
+  "牌组数": "Decks",
+  "平均生物": "Avg. creatures",
+  "平均需佩戴者的装备": "Avg. gear needing a creature",
+  "平均进攻支援": "Avg. attack support",
+  "带至少五张此类装备的牌组": "Decks with 5+ such pieces",
   "超时对局出现反复离场再进场的循环": "A timed-out game contained a repeated blink loop",
   "检查 Felidar Guardian 与天使的互相指定。关闭允许无限组合后重新构筑，可避开这类已知循环。": "Check repeated targeting between Felidar Guardian and an Angel. Rebuild with infinite combos disabled to avoid known loops.",
   "胜者血量回顾": "Winner life totals",
