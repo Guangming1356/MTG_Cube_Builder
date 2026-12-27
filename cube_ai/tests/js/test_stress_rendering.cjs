@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const source=fs.readFileSync(path.resolve(__dirname,'../../web/app.js'),'utf8');
-const start=source.indexOf('function renderCombatMix('),end=source.indexOf("$('stress').onclick=",start);
+const start=source.indexOf('function renderAttachments('),end=source.indexOf("$('stress').onclick=",start);
 assert.ok(start>=0&&end>start);
 const result={innerHTML:''};
 const context={$:()=>result,esc:value=>String(value??'').replaceAll('<','&lt;'),

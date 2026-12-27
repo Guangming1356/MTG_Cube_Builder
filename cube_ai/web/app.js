@@ -92,6 +92,13 @@ $('analyze').onclick=()=>guard(async()=>{setCube(await api('/api/analyze',{spec:
 $('upload').onchange=async()=>{try{const file=$('upload').files[0];if(file){const t=await file.text();if(file.name.endsWith('.json')){const j=JSON.parse(t);if(!j.cards||!j.spec)throw Error('请选择本工具导出的 cube.json');fillSpec(j.spec);setCube(await analyzeRows(j.cards));view('report');}else $('import-text').value=t;}}catch(e){notice(e.message,true);}};
 $('load-example').onclick=()=>guard(async()=>{const run=$('runs').value;if(run){const j=await api(`/exports/${encodeURIComponent(run)}/cube.json`);fillSpec(j.spec);const c=await analyzeRows(j.cards);c.run_id=run;c.solver=j.solver;c.provenance=j.provenance;setCube(c);}else{const id=$('examples').value;if(!id)throw Error('请选择一套牌表');const {text}=await api('/api/example?id='+encodeURIComponent(id));$('import-text').value=text;setCube(await api('/api/analyze',{spec:spec(),text}));}view('report');notice('已载入牌表。');});
 $('runs').onchange=()=>{if($('runs').value)$('examples').value='';};$('examples').onchange=()=>{if($('examples').value)$('runs').value='';};
+function renderAttachments(rows){
+  if(!rows?.length)return '';
+  const body=rows.map(d=>`<tr><td data-user-content>${esc(d.name)}</td><td>${d.plan==='both'?'装备或增益灵气':'仅装备'}</td><td>${Number(d.decks)}</td><td>${(d.total/d.decks).toFixed(1)}</td><td>${Number(d.low)}</td></tr>`).join('');
+  return `<details><summary>装备指挥官的配合牌</summary>
+    <p class="sub">只统计实际入组的装备、能产生装备的牌，以及适用的增益灵气。少于三张时建议检查配合。按牌面估计，未涵盖所有指挥官。</p>
+    <div class="table-wrap"><table><thead><tr><th>指挥官</th><th>配合牌类型</th><th>牌组数</th><th>平均配合牌</th><th>少于三张的牌组</th></tr></thead><tbody>${body}</tbody></table></div></details>`;
+}
 function renderCombatMix(mix){
   if(!mix)return '';
   const rows=Object.entries(mix).sort((a,b)=>b[1].decks-a[1].decks||a[0].localeCompare(b[0]));
@@ -112,6 +119,7 @@ function renderStress(s){
     ${s.bracket_check?.target?`<p>Bracket ${s.bracket_check.target} 构筑限制检查：${s.bracket_check.decks_checked} 副牌 · ${s.bracket_check.violations} 副违规 · 每副牌最多观察到 ${s.bracket_check.max_deck_game_changers} 张 Game Changers。</p>`:''}
     ${s.commander_usage?`<details><summary>实际选用 ${s.commander_usage.distinct} 位指挥官 · 最常用的前五位占 ${s.commander_usage.most_used.reduce((sum,row)=>sum+row.decks,0)} / ${s.commander_usage.decks} 副</summary><ul data-user-content>${s.commander_usage.most_used.map(row=>`<li>${esc(row.name)} × ${row.decks}</li>`).join('')}</ul></details>`:''}
     ${renderCombatMix(s.combat_mix)}
+    ${renderAttachments(s.attachment_support)}
     ${s.fixing_coverage?`<p>双色牌组中，${s.fixing_coverage.both_colors} / ${s.fixing_coverage.two_color} 副选入了能覆盖两色的地。包含找地地，部分地的产色取决于场面。</p>`:''}
     ${s.role_gaps?.decks?`<p>组好的 ${s.role_gaps.decks} 副牌中，${s.role_gaps.no_wipe} 副没有扫场，${s.role_gaps.no_finisher} 副没有终结手段。按牌张标签估计。</p>`:''}
     ${s.component_check?`<p>实际组牌中 ${s.component_check.decks_with_incomplete_packages} / ${s.component_check.decks} 副的牺牲或返场组件需要复核。</p>`:''}

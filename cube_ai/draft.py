@@ -4,6 +4,7 @@ import random
 import re
 from collections import Counter
 from functools import lru_cache
+from .attachment_support import MIN_ATTACHMENTS, attachment_plan, support_count
 from .combat import needs_wearer,pressure,combat_values
 from .config import GUILDS
 from .brackets import DeckRules, card_reasons, deck_report
@@ -216,8 +217,15 @@ def _varied_commander(cards,choices,best):
     """Choose among comparable builds in the same colors, in draft order."""
     score,_,identity,spells=best
     nearby=[row for row in choices if row[2]==identity and len(row[3])==len(spells)
-            and row[0][0]>=score[0]-.25 and row[0][1]>=score[1]-.35]
+            and row[0][0]>=score[0]-.60 and row[0][1]>=score[1]-.55]
     if len(nearby)<2:return best
+    # A tutor or another payoff does not supply equipment. Prefer a supported
+    # option within the score window, leaving the legal fallback available.
+    def supported(row):
+        plan=attachment_plan(row[1])
+        return not plan or support_count(cards,row[3],plan)>=MIN_ATTACHMENTS
+    nearby=[row for row in nearby if supported(row)]
+    if not nearby:return best
     def fit(row):
         total,commander,_,selected=row
         # Only credit complementary roles on other spells making the actual cut.
@@ -230,10 +238,12 @@ def _varied_commander(cards,choices,best):
                     not supplies.isdisjoint(other.get('payoffs',()))):
                 matches+=1
                 if matches==8:break
-        return total[0]+.045*matches+.06*(curve_value(commander)<=3)+.2*total[1]
+        early=row is nearby[0]
+        bonus=(.34 if matches>=3 else .20) if early else 0.
+        return total[0]+.045*matches+.06*(curve_value(commander)<=3)+.2*total[1]+bonus
     # The first picked eligible commander gets a modest preference. No extra RNG
     # consumption: a replay depends on the picked pool and pick order alone.
-    return max(nearby,key=lambda row:fit(row)+.20*(row is nearby[0]))
+    return max(nearby,key=fit)
 
 
 def build_deck(catalog,names,spec,rng,guild,seat=0,*,readiness_hands=40,_rules=None):
@@ -374,6 +384,7 @@ def stress_test(catalog,rows,spec,trials=100,progress=lambda x:None):
     total_decks=valid_count=bracket_violations=max_deck_gc=incomplete_packages=0
     external_count=external_removal=external_classified=external_interactions=0
     commander_counts=Counter()
+    attachments={}
     checked_roles=no_wipe=no_finisher=0
     two_color=fixed=0
     combat_counts={}
@@ -414,7 +425,15 @@ def stress_test(catalog,rows,spec,trials=100,progress=lambda x:None):
                         bodies+=creature
                         threats+=threat
                     lane.update(decks=1,gear=gear,creatures=bodies,pressure=threats,heavy=gear>=5)
-                if deck.get('commander'):selected.append(catalog.cards[deck['commander']])
+                if deck.get('commander'):
+                    commander=catalog.cards[deck['commander']]
+                    if plan:=attachment_plan(commander):
+                        count=support_count(catalog.cards,deck['spells'],plan)
+                        entry=attachments.setdefault(deck['commander'],dict(plan=plan,decks=0,low=0,total=0))
+                        entry['decks']+=1
+                        entry['low']+=count<MIN_ATTACHMENTS
+                        entry['total']+=count
+                    selected.append(commander)
                 no_wipe+=not any(card.get('wipe') for card in selected)
                 no_finisher+=not any(card.get('finisher') for card in selected)
             if mill_pair is not None:
@@ -449,6 +468,7 @@ def stress_test(catalog,rows,spec,trials=100,progress=lambda x:None):
                     stream_version=READINESS_STREAM,sampling_version=OPENING_SAMPLER,hands_per_deck=40,cards_per_hand=11,casting_version=CASTING_VERSION),
                 commander_usage=dict(distinct=len(commander_counts),decks=sum(commander_counts.values()),
                     most_used=[dict(name=name,decks=number) for name,number in commander_counts.most_common(5)]) if commander_counts else None,
+                attachment_support=[dict(name=n,**data) for n,data in sorted(attachments.items())],
                 combat_mix={g:dict(decks=d['decks'],heavy=d['heavy'],**{
                     k:round(d[k]/d['decks'],2) for k in ('gear','creatures','pressure')})
                     for g,d in sorted(combat_counts.items())} or None,

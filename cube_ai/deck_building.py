@@ -6,6 +6,7 @@ from .brackets import DeckRules,deck_report,is_gc
 from .design import deck_design_report,package_roles
 from .draft import opening_test,spell_fits_deck
 from .casting_costs import curve_value
+from .attachment_support import MIN_ATTACHMENTS, attachment_plan, attachment_piece
 from .combat import combat_values
 from .mana import snow_cost,snow_sources
 from .draft_strength import draft_score,mill_pair_enabled,MILL_PAIR
@@ -45,12 +46,16 @@ def revise(catalog,deck,spec,variant='balanced',*,evaluate=True,_rules=None):
     def priority(name):
         return draft_score(cards[name],spec)+combat.get(name,0)
     vectors={name:roles(cards[name]) for name in candidates}
+    plan=attachment_plan(cards[commander]) if commander and spec.mode=='commander' and spec.varied_play else None
+    if plan:
+        vectors={n:dict(v,attachment=int(attachment_piece(cards[n],plan))) for n,v in vectors.items()}
     counts=Counter()
     for name in selected:counts.update(vectors[name])
     # Never trade away baseline supply below these floors. Package components
     # also count the always-available commander, as the existing design audit does.
     targets=dict(creature=12,interaction=6,draw=4,finisher=options.get('finisher_floor',2),
                  wipe=options.get('wipe_floor',0))
+    if plan:targets["attachment"]=MIN_ATTACHMENTS
     floors={key:min(counts[key],target) for key,target in targets.items()}
     package_counts=Counter(counts)
     commander_roles=roles(cards[commander]) if commander else {}

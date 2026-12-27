@@ -1,4 +1,11 @@
 {
+  "装备指挥官的配合牌": "Support for Equipment commanders",
+  "装备或增益灵气": "Equipment or beneficial Auras",
+  "仅装备": "Equipment only",
+  "只统计实际入组的装备、能产生装备的牌，以及适用的增益灵气。少于三张时建议检查配合。按牌面估计，未涵盖所有指挥官。": "Counts Equipment, cards that create Equipment, and applicable beneficial Auras in the final deck. Check decks with fewer than three pieces. Estimates use card text and cover selected commanders.",
+  "配合牌类型": "Support type",
+  "平均配合牌": "Avg. support cards",
+  "少于三张的牌组": "Decks with fewer than 3",
   "实际成牌的生物与装备": "Creatures and Equipment in finished decks",
   "按最终颜色身份统计，不含指挥官。需佩戴者的装备不含自带生物的牌。进攻支援包括部分攻击铺场、全队连击和额外战斗效果。": "Grouped by final color identity, excluding commanders. Equipment that provides a creature is excluded from the gear count. Attack support includes selected token makers, team double strike and extra combat effects.",
   "最终色组": "Final colors",

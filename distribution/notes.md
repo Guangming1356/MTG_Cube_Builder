@@ -1,17 +1,15 @@
-## 0.2.39 — More attackers for Commander drafts
+## 0.2.40 — More commanders get a turn
 
-- Select **Variety · More choices and flexible picks**. Combat themes favor attackers that make tokens, grant double strike to the team or enable extra combat. Up to three threats get a bonus when building a deck.
-- Draft bots lower the priority of Equipment that needs a creature after two such picks, or three in Equipment themes. Equipment that brings a creature of its own is usually exempt. This preference leaves strong picks available.
-- Expand **Creatures and Equipment in finished decks** in the draft test. Counts use the final colors and exclude commanders. Traditional drafts and the standard Commander style keep their pick priorities.
-- In six seeded Cubes with 100 three-player drafts each, red-white decks with five or more pieces needing a wearer fell from 60 of 153 to 9 of 169. Across all 1,800 decks, distinct commanders fell from 136 to 128. These bot tests measure deck composition. Play experience depends on the table.
+- In Commander **Variety**, early picks get more weight when the spells that make the cut complement the commander. Alternatives must have the same colors, the same number of spells and a similar score. Standard and traditional draft priorities are unchanged.
+- Wyleth can use Equipment or beneficial Auras. Jor Kadeen needs Equipment. The assistant checks cards in the deck, skips tutors and hostile Auras, and protects the support when smoothing the curve. The draft report flags builds with fewer than three relevant cards for selected commanders. The check is a card-text estimate and leaves a legal fallback available.
+- With the same 1,800 drafted pools across six seeded Cubes, distinct commanders rose from 132 to 149. The most frequent commander appeared 67 times, down from 117. Mean commander rating fell from 3.57 to 3.52. The rating is a heuristic. These measurements describe bot choices.
 
-Extract the complete Windows x64 ZIP and double-click **启动Cube助手.exe**. New installations start in English. Keep your old data folder.
+Extract the Windows x64 ZIP and double-click **启动Cube助手.exe**. English is the default. Keep your old data folder.
 
-## 0.2.39 指挥官轮抓有更多生物可进攻
+## 0.2.40 更多指挥官有机会上场
 
-- 选择「娱乐 · 更多选择和转色机会」。战斗主题会多选一些攻击时能铺场、给全队连击或提供额外战斗阶段的生物。组牌时最多给三张进攻牌加分。
-- 机器人抓到两件需要另找生物佩戴的装备后会降低同类牌优先级，装备主题放宽到三件。通常会豁免自带生物的装备，强牌仍可继续抓。
-- 在轮抓测试里展开「实际成牌的生物与装备」。按最终色组统计，不含指挥官。经典风格和传统轮抓沿用原选牌偏好。
-- 六套固定种子的 Cube 各进行 100 桌三人轮抓。红白套牌中带至少五件需另找生物佩戴的装备，从 153 副中的 60 副降至 169 副中的 9 副。全部 1,800 副牌用到的不同指挥官从 136 位降至 128 位。机器人测试反映牌组结构，实际乐趣还取决于牌桌。
+- 指挥官娱乐风格会给先抓到且与实际入组牌有配合的指挥官更多机会。备选方案必须同色、咒语数相同且评分接近。经典风格和传统轮抓沿用原选牌偏好。
+- Wyleth 可以利用装备或增益灵气，Jor Kadeen 需要装备。程序按入组牌估算，排除检索牌和限制对手的灵气，调整曲线时保留关键配合。遇到可识别的装备指挥官时，轮抓报告会列出配合牌少于三张的牌组。仍可在没有更好选择时使用原有合法方案。
+- 六套固定种子的 Cube、相同的 1,800 份抓牌池，实际使用的指挥官从 132 位增加至 149 位。使用最多的一位从 117 次降至 67 次。指挥官平均估分从 3.57 降至 3.52。这些数据反映机器人选将情况。
 
 解压完整 Windows x64 压缩包，双击 **启动Cube助手.exe**。新安装默认英文，可切换中文。请保留存有个人数据的旧文件夹。

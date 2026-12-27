@@ -11,12 +11,18 @@ class Element {
 }
 const appFile = require('node:path').join(require('node:path').dirname(process.argv[2]), 'app.js');
 const source = fs.readFileSync(appFile, 'utf8');
+const renderAttachments = vm.runInNewContext('('+source.slice(source.indexOf('function renderAttachments('),source.indexOf('function renderCombatMix('))+')', {esc: s => s.replace('<','&lt;')});
+assert.equal(renderAttachments(null),'');
+assert.equal(renderAttachments([]),'');
+const support=renderAttachments([{name:'<leader',plan:'both',decks:2,total:7,low:1},{name:'Jor',plan:'equipment',decks:1,total:2,low:1}]);
+assert.ok(support.includes('&lt;leader') && support.includes('<td>3.5</td><td>1</td>'));
 const renderCombat = vm.runInNewContext('('+source.slice(source.indexOf('function renderCombatMix('),source.indexOf('function renderStress('))+')', {esc: s => s.replace('<','&lt;')});
 assert.equal(renderCombat(null),'');
 const combat = renderCombat({'<R':{decks:3,gear:2.51,creatures:17.52,pressure:1.9,heavy:1},UW:{decks:5,gear:2,creatures:20,pressure:0,heavy:0}});
 assert.ok(combat.includes('&lt;R') && combat.indexOf('UW')<combat.indexOf('&lt;R'));
 assert.match(combat, /17.5<\/td><td>2.5<\/td><td>1.9<\/td><td>1</);
 const translations=JSON.parse(fs.readFileSync(require('node:path').join(require('node:path').dirname(appFile),'i18n_en.json'),'utf8'));
+for(const [,phrase] of support.matchAll(/>([^<>]*[一-龥][^<>]*)</g))assert.ok(translations[phrase],phrase);
 for(const [,phrase] of combat.matchAll(/>([^<>]*[一-龥][^<>]*)</g))assert.ok(translations[phrase],phrase);
 const renderLife = vm.runInNewContext('('+source.slice(source.indexOf('function renderLifeReview('),source.indexOf('function renderForge('))+')');
 assert.equal(renderLife({summary:{}}, '/matches/example/'), '');
