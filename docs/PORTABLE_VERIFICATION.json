@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "application_version": "0.2.38",
+  "application_version": "0.2.39",
   "cards": 31123,
   "offline_ai": true,
   "forge_available": true,
@@ -44,5 +44,6 @@
   "commander_usage_validation": true,
   "fixing_validation": true,
   "wipe_validation": true,
-  "life_review_validation": true
+  "life_review_validation": true,
+  "combat_mix_validation": true
 }
