@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "application_version": "0.2.43",
+  "application_version": "0.2.44",
   "cards": 31123,
   "offline_ai": true,
   "forge_available": true,
@@ -49,5 +49,6 @@
   "attachment_validation": true,
   "early_curve_validation": true,
   "opening_actions_validation": true,
-  "batch_rules_validation": true
+  "batch_rules_validation": true,
+  "turn_order_validation": true
 }
