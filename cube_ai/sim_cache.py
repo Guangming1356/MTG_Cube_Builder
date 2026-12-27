@@ -11,6 +11,7 @@ import zlib
 from array import array
 from functools import lru_cache
 from pathlib import Path
+from datetime import date
 from .config import ROOT
 
 CACHE=ROOT/'cache/simulation.sqlite'
@@ -77,7 +78,7 @@ class DraftWorkspace:
             raise ValueError('增量轮抓工作区不能跨卡池或构筑参数复用')
         rng=random.Random(seed);packs=deal(catalog,rows,spec,rng)
         layout=self._layout(packs)
-        token=(seed,tuple(prefs),layout)
+        token=(seed,tuple(prefs),layout,date.today())
         if token in self.entries:
             payload,_=self.entries[token];self.entries.move_to_end(token)
             # Only bytes created by this workspace are unpickled. No disk/input

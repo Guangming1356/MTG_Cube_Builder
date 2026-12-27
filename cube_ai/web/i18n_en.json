@@ -1,4 +1,9 @@
 {
+  "前期行动": "Opening actions",
+  "前两回合施法": "Cast by turn two",
+  "前五回合进攻": "Attacked by turn five",
+  "全部": "All",
+  "每局每个座位只统计一次，须打到相应的己方回合。只计己方回合施放的咒语。宣告进攻即计入，即使被阻挡。": "Each seat counts once per game if it reached the indicated personal turn. Only spells cast on the player’s own turns count. Declaring an attack counts even if blocked.",
   "装备指挥官的配合牌": "Support for Equipment commanders",
   "装备或增益灵气": "Equipment or beneficial Auras",
   "仅装备": "Equipment only",

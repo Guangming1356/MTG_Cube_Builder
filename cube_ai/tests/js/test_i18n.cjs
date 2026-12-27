@@ -24,6 +24,13 @@ assert.match(combat, /17.5<\/td><td>2.5<\/td><td>1.9<\/td><td>1</);
 const translations=JSON.parse(fs.readFileSync(require('node:path').join(require('node:path').dirname(appFile),'i18n_en.json'),'utf8'));
 for(const [,phrase] of support.matchAll(/>([^<>]*[一-龥][^<>]*)</g))assert.ok(translations[phrase],phrase);
 for(const [,phrase] of combat.matchAll(/>([^<>]*[一-龥][^<>]*)</g))assert.ok(translations[phrase],phrase);
+const renderActions = vm.runInNewContext('('+source.slice(source.indexOf('function renderOpeningActions('),source.indexOf('function renderLifeReview('))+')', {esc: s => s.replace('<','&lt;')});
+assert.equal(renderActions(undefined),'');
+const observed = {cast:2,cast_seats:3,attacked:0,attacked_seats:0};
+const opening = renderActions({total:observed,groups:{'<G':observed,BU:{cast:0,cast_seats:1,attacked:0,attacked_seats:1}}});
+assert.ok(opening.includes('&lt;G') && opening.includes('<td>全部</td><td>2/3</td><td>—</td>'));
+assert.ok(opening.includes('<td>BU</td><td>0/1</td><td>0/1</td>'));
+for(const [,phrase] of opening.matchAll(/>([^<>]*[一-龥][^<>]*)</g))assert.ok(translations[phrase],phrase);
 const renderLife = vm.runInNewContext('('+source.slice(source.indexOf('function renderLifeReview('),source.indexOf('function renderForge('))+')');
 assert.equal(renderLife({summary:{}}, '/matches/example/'), '');
 const life = {sampled:30,wins:31,after_turn:12,behind:9,gap_threshold:15,low:4,low_threshold:10,
@@ -41,6 +48,7 @@ const metric = text('当前最低要求：互动 45 张 · 扫场 9 张 · 终�
 const learning = text('可用于学习的对局 10 · 轮抽桌 2 · 牌池来源 1');
 const pair = text('Painter’s Servant + Grindstone · 同时抓到 7 副 · 同时入组 6 副 · 单独入组 1 副。入组不代表实战中完成了组合。');
 const earlyCurve = text('每副平均有 14.2 张两费以内咒语，另有 1.0 张因 X 或没有法术力费用而排除。每个 X 按 1 估算，不计指挥官。');
+const actionsHeading = text('前期行动');
 const usage = text('实际选用 86 位指挥官 · 最常用的前五位占 56 / 300 副');
 const gaps = text('组好的 300 副牌中，15 副没有扫场，0 副没有终结手段。按牌张标签估计。');
 const sample = text('可追踪胜局 30/31。从全桌第 12 回合结束后开始，按胜者自己的回合开始时统计。');
@@ -49,14 +57,14 @@ const gameLink = text('第 2 桌第 2 局。第 25 回合胜者剩 4 点生命�
 for (const line of [sample, thresholds, gameLink]) assert.ok(html.includes(line.nodeValue));
 const wipes = text('主牌有 39 张群体生物解牌，另有 7 张范围有限、3 张只处理非生物。只有第一类计入扫场下限，实际效果取决于费用、时机和场面。');
 const fixing = text('双色牌组中，259 / 269 副选入了能覆盖两色的地。包含找地地，部分地的产色取决于场面。');
-const root = new Element('HTML', [new Element('P',[sample]),new Element('P',[thresholds]),new Element('A',[gameLink]),new Element('P',[wipes]),new Element('P',[fixing]),new Element('SUMMARY',[usage]),new Element('P',[earlyCurve]),new Element('P',[gaps]),new Element('DIV',[pair]),new Element('DIV',[learning]),new Element('DIV', [content]), new Element('DIV', [dynamic]), new Element('DIV', [metric]), option, report]);
+const root = new Element('HTML', [new Element('P',[sample]),new Element('P',[thresholds]),new Element('A',[gameLink]),new Element('P',[wipes]),new Element('P',[fixing]),new Element('SUMMARY',[usage]),new Element('P',[earlyCurve]),new Element('H3',[actionsHeading]),new Element('P',[gaps]),new Element('DIV',[pair]),new Element('DIV',[learning]),new Element('DIV', [content]), new Element('DIV', [dynamic]), new Element('DIV', [metric]), option, report]);
 const selector = new Element('SELECT');
 const preview = new Element('DIV');
 let observer;
 const context = {document: {documentElement: root, getElementById: id => id === 'ui-language' ? selector : preview},
   window: {}, localStorage: {getItem() { return 'en'; }, setItem() {}},
   MutationObserver: class { constructor(fn) { observer = fn; } observe() {} },
-  fetch: async () => ({ok: true, json: async () => ({'你好': 'Hello', '选项': 'Option', '再见': 'Goodbye', '颜色身份': 'Color identity'})})};
+  fetch: async () => ({ok: true, json: async () => ({'前期行动':translations['前期行动'],'你好': 'Hello', '选项': 'Option', '再见': 'Goodbye', '颜色身份': 'Color identity'})})};
 vm.runInNewContext(fs.readFileSync(process.argv[2], 'utf8'), context);
 setImmediate(() => {
   assert.equal(content.nodeValue, 'Hello');
@@ -66,6 +74,7 @@ setImmediate(() => {
   assert.equal(wipes.nodeValue, 'Mass creature removal in the main pool (39), narrow effects (7), other permanent types (3). Only the first group counts toward the wipe minimum. Mana, timing and board state matter.');
   assert.match(fixing.nodeValue,/259 of 269 two-color decks/);
   assert.equal(earlyCurve.nodeValue, 'Decks average 14.2 spells costing two mana or less. A further 1.0 per deck are excluded due to X or missing mana costs. Each X counts as 1. Commanders are excluded.');
+  assert.equal(actionsHeading.nodeValue,'Opening actions');
   assert.equal(usage.nodeValue, '86 distinct commanders · Top five used in 56 of 300 decks');
   assert.equal(gaps.nodeValue, 'Of 300 decks, 15 had no board wipes and 0 had no finishers, based on card tags.');
   assert.match(pair.nodeValue,/Drafted together: 7 · Both in deck: 6 · One in deck: 1/);
@@ -82,6 +91,7 @@ setImmediate(() => {
   context.window.cubeI18n.setLanguage('zh-CN');
   assert.equal(gameLink.nodeValue, '第 2 桌第 2 局。第 25 回合胜者剩 4 点生命，落后 22 点。');
   assert.equal(wipes.nodeValue, '主牌有 39 张群体生物解牌，另有 7 张范围有限、3 张只处理非生物。只有第一类计入扫场下限，实际效果取决于费用、时机和场面。');
+  assert.equal(actionsHeading.nodeValue,'前期行动');
   assert.equal(content.nodeValue, '再见');
   assert.match(pair.nodeValue,/同时入组 6 副/);
   assert.equal(learning.nodeValue, '可用于学习的对局 10 · 轮抽桌 2 · 牌池来源 1');

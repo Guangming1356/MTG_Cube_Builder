@@ -17,9 +17,10 @@ from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .life_review import annotate, summarize_life, report_lines as life_lines
+from .life_review import annotate as annotate_life, summarize_life, report_lines as life_lines
+from .opening_actions import opening_actions, summarize_actions, report_lines as action_lines
 from .config import ROOT
-from .draft import draft_pod
+from .draft import draft_pod, PickScores
 from .engine import audit
 from .forge_setup import RUNTIME, sha256, write_profile, escaped
 from .experiment import MAX_PODS, execution_resources
@@ -281,6 +282,15 @@ def parse_log(log,returncode=0,process_timeout=False):
     if re.search(r'Game Result: Game \d+ ended in a Draw!',log):return dict(base,outcome='draw',winner=None)
     return dict(base,outcome='unrecognized',winner=None,error='未找到 Forge 正式比赛结果')
 
+def annotate(record,log,order,game_format):
+    # Old cache entries may lack observations or contain stale ones.
+    record.pop('opening_actions',None)
+    if record.get('outcome') in ('win','draw'):
+        actions=opening_actions(log,order)
+        if actions:record['opening_actions']=actions
+    return annotate_life(record,log,order,game_format)
+
+
 def verified_game_result(log,record,order):
     """Revalidate saved normal labels against raw evidence and submitted seats."""
     parsed=parse_log(log,record.get('returncode',0))
@@ -400,7 +410,7 @@ def summarize(records,pods):
     independent={g:len({p['pod'] for p in pods if p.get('pod') in completed_pods and
         any(d.get('buildable') and d.get('identity')==g for d in p['decks'])}) for g in groups}
     diagnostics=Counter(finding['code'] for record in records for finding in record.get('diagnostics',[]))
-    return dict(life_review=summarize_life(records),outcomes=dict(outcomes),games=len(records),completed=outcomes['win']+outcomes['draw'],diagnostics=dict(diagnostics),
+    return dict(opening_actions=summarize_actions(records,identities),life_review=summarize_life(records),outcomes=dict(outcomes),games=len(records),completed=outcomes['win']+outcomes['draw'],diagnostics=dict(diagnostics),
         executed_games=sum(not r.get('cache_hit') for r in records),reused_games=sum(bool(r.get('cache_hit')) for r in records),
         completed_draft_pods=len(completed_pods),independent_pods_by_guild=independent,
         guilds={g:dict(c,win_rate=round(c['wins']/c['appearances'],3),wilson95=wilson(c['wins'],c['appearances'])) for g,c in sorted(groups.items())},
@@ -428,6 +438,7 @@ def simulate(catalog,rows,spec,pods=10,games_per_pod=3,clock_seconds=90,progress
         deck_dir=out/'decks';deck_dir.mkdir();records=[];tables=[];rng=random.Random(spec.seed)
         started=time.monotonic();draft_seconds=0;submitted=0;peak_pending=0
         cube_hash=hashlib.sha256(json.dumps(rows,sort_keys=True).encode()).hexdigest()
+        scores=PickScores(catalog,spec)
         with GameQueue(resources,config,progress) as pool:
             def collect(block=False):
                 completed=pool.collect(block)
@@ -443,7 +454,7 @@ def simulate(catalog,rows,spec,pods=10,games_per_pod=3,clock_seconds=90,progress
                 progress(f'轮抓与对局并行：组牌第 {p+1}/{pods} 桌；已完成 {len(records)} 局')
                 draft_started=time.monotonic()
                 pod_rng=random.Random(pod_seeds[p]) if pod_seeds is not None else rng
-                pod=draft_pod(catalog,rows,spec,pod_rng,preferred_guilds[p] if preferred_guilds is not None else None);pod['pod']=p
+                pod=draft_pod(catalog,rows,spec,pod_rng,preferred_guilds[p] if preferred_guilds is not None else None,_scores=scores);pod['pod']=p
                 pod['draft_seed']=pod_seeds[p] if pod_seeds is not None else None
                 for d in pod['decks']:
                     d['id']=f'p{p:03d}_s{d["seat"]}_{d.get("identity","none")}'
@@ -486,6 +497,8 @@ def simulate(catalog,rows,spec,pods=10,games_per_pod=3,clock_seconds=90,progress
         text=f'# Forge 实战报告\n\n- 引擎：{config["version"]}，Forge 原生 AI\n- 轮抓：{pods} 桌；每桌 {games_per_pod} 局，轮换三个座位\n- 牌组：60 张含指挥官，基本地自由补入，40 点生命\n- 正常完成：{result["summary"]["completed"]}/{len(records)} 局\n- 结果：{json.dumps(result["summary"]["outcomes"],ensure_ascii=False)}\n\n{result["limitation"]}\n\n'
         if life:=life_lines(result['summary'],english=False):
             text+='\n'.join(life)+'\n\n'
+        if actions:=action_lines(result['summary'],english=False):
+            text+='\n'.join(actions)+'\n'
         text+='## 每局记录\n\n'
         text+='\n'.join(f'- 桌 {r["pod"]+1} 局 {r["game"]+1}：{r["outcome"]}；胜者 {r["winner"]}；回合 {r["turns"]}；日志 [{r["log"]}]({r["log"]})' for r in records)
         (out/'report.md').write_text(text+'\n',encoding='utf-8')

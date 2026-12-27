@@ -15,7 +15,7 @@ import zipfile
 
 from . import forge
 from .brackets import cube_report
-from .draft import draft_pod
+from .draft import draft_pod, PickScores
 from .engine import audit
 from .game_queue import GameQueue
 from .task_control import atomic_json
@@ -93,6 +93,7 @@ def simulate(catalog,rows,spec,pods=10,games_per_pod=8,clock_seconds=90,progress
         out=forge.MATCHES/match_id;out.mkdir(parents=True);deck_dir=out/'decks';deck_dir.mkdir()
         cube_hash=hashlib.sha256(json.dumps(rows,sort_keys=True).encode()).hexdigest()
         records=[];tables=[];rng=random.Random(spec.seed);submitted=0;skipped=0;started=time.monotonic();draft_seconds=0;peak_pending=0
+        scores=PickScores(catalog,spec)
         with GameQueue(resources,config,progress) as queue:
             def collect(block=False):
                 completed=queue.collect(block)
@@ -103,7 +104,7 @@ def simulate(catalog,rows,spec,pods=10,games_per_pod=8,clock_seconds=90,progress
             for p in range(pods):
                 while len(queue)>=queue.ceiling*2:collect(True)
                 begin=time.monotonic();pod_rng=random.Random(pod_seeds[p]) if pod_seeds is not None else rng
-                pod=draft_pod(catalog,rows,spec,pod_rng,preferred_guilds[p] if preferred_guilds is not None else None)
+                pod=draft_pod(catalog,rows,spec,pod_rng,preferred_guilds[p] if preferred_guilds is not None else None,_scores=scores)
                 pod.update(pod=p,draft_seed=pod_seeds[p] if pod_seeds is not None else None,skipped_pairings=[])
                 for deck in pod['decks']:
                     deck['id']=f'p{p:03d}_s{deck["seat"]}_{deck.get("identity","none")}'
@@ -157,6 +158,8 @@ def simulate(catalog,rows,spec,pods=10,games_per_pod=8,clock_seconds=90,progress
               f'- 正常完成：{summary["completed"]}/{len(records)} 局\n\n{result["limitation"]}\n\n')
         if life:=forge.life_lines(summary,english=False):
             text+='\n'.join(life)+'\n\n'
+        if actions:=forge.action_lines(summary,english=False):
+            text+='\n'.join(actions)+'\n'
         text+='## 每局记录\n\n'
         text+='\n'.join(f'- 桌 {r["pod"]+1} 局 {r["game"]+1}：{r["outcome"]}；胜者 {r["winner"]}；日志 [{r["log"]}]({r["log"]})' for r in records)
         if learning:=result.get('learning'):

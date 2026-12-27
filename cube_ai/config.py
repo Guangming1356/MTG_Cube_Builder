@@ -53,7 +53,7 @@ class BuildSpec:
     sets: list[str] = field(default_factory=list)
     min_year: int | None = None
     max_year: int | None = None
-    pair_themes: dict[str, list[str]] = field(default_factory=lambda: dict(PAIR_THEMES))
+    pair_themes: dict[str, list[str]] = field(default_factory=lambda: {g:list(themes) for g,themes in PAIR_THEMES.items()})
     curve: dict[str, int] | None = None
     players: int = 3
     rounds: int = 10

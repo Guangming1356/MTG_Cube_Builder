@@ -1,17 +1,17 @@
-## 0.2.42 — More plays in the first two turns
+## 0.2.43 — See when decks start casting and attacking
 
-- Hydroid Krasis needs three mana at X = 1. Balanced deck building and the optimizer now account for this when counting early plays. Printed mana values stay intact. Draft tests show the average count per deck, and audit reports list excluded examples.
-- Balanced decks can spend their remaining swaps on early plays. This step preserves the counts of finishers, interaction and board wipes.
-- Across five held-out Commander Cubes, 1,500 decks and 400 opening samples per deck, the estimated chance of having a payable spell by turn two rose from 87.91% to 89.11%. Blue-green went from 83.09% to 87.29% across 144 decks. All ten two-color groups improved in this sample. The results measure mana readiness. They do not predict win rates.
-- In 55 paired Forge games, 135 of 165 seats cast a spell during their first two own turns, up from 127. The number attacking by turn five stayed at 121. Two pairs were excluded after AI decision timeouts. This small sample includes a blue-green test group and some Forge AI warnings.
+- Open the Forge results or the exported report to compare final colors. The new table counts players who cast a spell during either of their first two turns and those who attacked by their fifth. A player must reach the relevant turn to count. Reused games get a fresh reading of the log.
+- In 18 new three-player games, 46 of 54 seats cast early and 37 attacked by turn five. A player holding up a response may still be making a good play. These figures describe Forge AI decisions.
+- Repeated drafts share bounded card checks and role data. In eight alternating local runs of 100 three-player drafts, median CPU time fell about 12% with 40 opening samples per deck and 23% without sampling. The cache retained about 0.22 MiB more in the 600-card test. Game simulation time is separate.
+- Across 620 fixed-seed tables including Vintage and custom drafts, packs, decks and random generator states matched 0.2.42. Editing a color pair’s themes now affects only the current configuration.
 
-Extract the Windows x64 ZIP and double-click **启动Cube助手.exe**. New installations start in English. Keep the previous folder for your data.
+Extract the Windows x64 ZIP and double-click **启动Cube助手.exe**. New installations start in English. Keep your previous folder for personal data.
 
-## 0.2.42 让前两回合有更多选择
+## 0.2.43 查看各色组何时开始施法和进攻
 
-- 例如 Hydroid Krasis 在 X 取 1 时需要三点法术力。均衡组牌和优化器现在会把这类牌从两费以内的统计中扣除，印刷法术力值保持不变。轮抓测试会显示每副平均张数，审计报告列出排除示例。
-- 均衡组牌会用剩余的换牌次数补入低费咒语。这一步会保留终结、互动和扫场的张数。
-- 另取五套指挥官 Cube，共 1,500 副成牌，每副抽样 400 手牌。到第二回合有咒语可支付的估计比例从 87.91% 提高到 89.11%。其中 144 副蓝绿从 83.09% 提高到 87.29%。十个双色组在这批样本中均有改善。这项测试只衡量法术力准备度，不能据此推断胜率。
-- 在 55 对 Forge 对局中，前两个己方回合至少施放过一次咒语的座位从 127/165 增至 135/165。前五回合发动过攻击的座位均为 121 个。另有两对因 AI 决策超时而排除。样本较小，含蓝绿专项牌桌和部分 AI 警告。
+- 在 Forge 结果页或导出报告中，按最终色组对照前两个己方回合施法和前五个己方回合发动进攻的人次。每一项只统计打到相应回合的玩家。复用对局时会重新读取日志。
+- 新跑的 18 局三人对局中，54 个座位里有 46 个在前两回合施法，37 个在前五回合进攻。留费应对对手也可能是合理选择，这些数字只描述 Forge AI 的行为。
+- 同批轮抓复用单卡规则和角色判断，并限制缓存容量。本机交替测试八轮，每轮 100 桌三人轮抓。每副抽样 40 手牌时，CPU 时间中位数降低约 12%，不抽样时降低约 23%。这套 600 张牌的测试中，缓存多占约 0.22 MiB。对局引擎耗时另计。
+- 620 桌固定种子对照覆盖指挥官、Vintage 和自定义轮抓。牌包、成牌和随机数状态均与 0.2.42 一致。修改双色主题只影响当前配置。
 
 解压完整 Windows x64 压缩包，双击 **启动Cube助手.exe**。新安装默认英文，可切换中文。请保留存有个人数据的原文件夹。

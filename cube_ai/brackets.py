@@ -128,14 +128,15 @@ def may_add(catalog,names,name,spec):
 
 
 class DeckRules:
-    """Reuse immutable card checks within one table; count GC slots incrementally.
+    """Share card facts in one draft batch. Each selection has its own GC budget."""
+    MAX_CHECKS=960
+    MAX_ROLES=640
 
-    The public may_add function remains the reference for one-off decisions.
-    This object belongs to one draft/spec only, so edits never share stale rules.
-    """
     def __init__(self,catalog,spec):
         self.catalog=catalog;self.spec=spec;self.power=profile(spec);self.checks={}
         self.rejections={}
+        self.role_cache={}
+        self.day=date.today()
 
     def ensure_scope(self,catalog,spec):
         if self.catalog is not catalog or self.spec is not spec:
@@ -144,6 +145,9 @@ class DeckRules:
 
     def check(self,name):
         if name not in self.checks:
+            if len(self.checks)>=self.MAX_CHECKS:
+                self.checks.clear()
+                self.rejections.clear()
             card=self.catalog.cards[name];reasons=tuple(card_reasons(card,self.spec,power=self.power))
             self.checks[name]=(is_gc(card),not reasons)
             if reasons:self.rejections[name]=reasons
@@ -157,11 +161,14 @@ class DeckRules:
 
     def select(self,initial,candidates):
         cap=self.power['deck_gc'] if self.power else None
-        count=sum(self.check(n)[0] for n in initial) if cap is not None else 0
+        checks=self.checks
+        if cap is None:
+            return [n for n in candidates if (checks.get(n) or self.check(n))[1]]
+        count=sum((checks.get(n) or self.check(n))[0] for n in initial)
         selected=[]
         for name in candidates:
-            gc,allowed=self.check(name)
-            if not allowed or (cap is not None and count+gc>cap):continue
+            gc,allowed=checks.get(name) or self.check(name)
+            if not allowed or count+gc>cap:continue
             selected.append(name);count+=gc
         return selected
 

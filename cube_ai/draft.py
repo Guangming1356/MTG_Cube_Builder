@@ -3,6 +3,7 @@ import math
 import random
 import re
 from collections import Counter
+from datetime import date
 from functools import lru_cache
 from .attachment_support import MIN_ATTACHMENTS, attachment_plan, support_count
 from .combat import needs_wearer,pressure,combat_values
@@ -127,15 +128,22 @@ def deal(catalog,rows,spec,rng):
     return packs
 
 class PickScores:
-    """Small session-local cache. No picked cards or RNG state are retained."""
+    """Share card facts across tables in one batch, never picks or RNG state."""
+    # Leave room in the 2 MiB workspace reserve for check results and roles.
+    MAX_SCORES=7168
     def __init__(self,catalog,spec):
         self.catalog=catalog
         self.settings=spec.to_dict()
         self.by_guild={g:{} for g in GUILDS}
+        self.rules=DeckRules(catalog,spec)
 
     def for_table(self,catalog,spec):
         if catalog is not self.catalog or self.settings!=spec.to_dict():
             raise ValueError('增量轮抓工作区不能跨卡池或构筑参数复用')
+        # Equal settings may arrive in a new request object. Never hand
+        # that request rules bound to the old object or yesterday's releases.
+        if self.rules.spec is not spec or self.rules.day!=date.today():
+            self.rules=DeckRules(catalog,spec)
         return self.by_guild
 
 
@@ -143,7 +151,6 @@ def draft_pod(catalog,rows,spec,rng,preferred_guilds=None,readiness_hands=40,_pa
     """A single table: decks, pools and packs are never mixed across tables."""
     packs=deal(catalog,rows,spec,rng) if _packs is None else _packs
     opened=[[r["name"] for r in p] for p in packs]
-    rules=DeckRules(catalog,spec)
     pools=[[] for _ in range(spec.players)]
     preferred=list(preferred_guilds) if preferred_guilds is not None else [rng.choice(GUILDS) for _ in pools]
     if len(preferred)!=spec.players or any(g not in GUILDS for g in preferred):raise ValueError('轮抓偏好色组必须与玩家数相同且均为有效双色')
@@ -161,6 +168,7 @@ def draft_pod(catalog,rows,spec,rng,preferred_guilds=None,readiness_hands=40,_pa
     # the part independent of earlier picks. Commander, pair, land and curve
     # bonuses must still be recalculated after each individual pick.
     static=_scores.for_table(catalog,spec) if _scores is not None else {g:{} for g in preferred}
+    rules=_scores.rules if _scores is not None else DeckRules(catalog,spec)
     for rd in range(spec.rounds):
         current=packs[rd*spec.players:(rd+1)*spec.players]
         steps=spec.players if spec.discard_after_pass else math.ceil(spec.pack_size/spec.pick_count)
@@ -221,7 +229,7 @@ def draft_pod(catalog,rows,spec,rng,preferred_guilds=None,readiness_hands=40,_pa
                         wipe_counts[seat]+=1
                     land_counts[seat]+=card['role']=='Land'
                     have_commanders[seat]|=bool(automatic_commander(selected,spec) and selected['identity']==g)
-        if _scores is None or sum(map(len,static.values()))>8192:
+        if _scores is None or sum(map(len,static.values()))>PickScores.MAX_SCORES:
             for memo in static.values():memo.clear()
     decks=[build_deck(catalog,[r['name'] for r in pool],spec,rng,preferred[seat],seat,
                       readiness_hands=readiness_hands,_rules=rules) for seat,pool in enumerate(pools)]

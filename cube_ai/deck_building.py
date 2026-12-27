@@ -24,7 +24,8 @@ def roles(card):
     result.update(wipe=int(bool(card.get('wipe'))),low=int(curve_value(card)<=2),high=int(curve_value(card)>=6))
     packages=package_roles(card)
     for package,values in packages.items():
-        for key,value in values.items():result[package+':'+key]=int(bool(value))
+        for key,value in values.items():
+            if value:result[package+':'+key]=1
     return result
 
 
@@ -45,7 +46,18 @@ def revise(catalog,deck,spec,variant='balanced',*,evaluate=True,_rules=None):
     combat=combat_values(candidates,cards,spec,deck['identity'])
     def priority(name):
         return draft_score(cards[name],spec)+combat.get(name,0)
-    vectors={name:roles(cards[name]) for name in candidates}
+    # Keep both curve flags immutable during swaps. A commander-specific
+    # attachment plan adds its flag to a private copy below.
+    cache=rules.role_cache
+    vectors={}
+    for name in candidates:
+        vector=cache.get(name)
+        if vector is None:
+            if len(cache)>=rules.MAX_ROLES:cache.clear()
+            vector=roles(cards[name])
+            vector['early']=int(early_play(cards[name]))
+            cache[name]=vector
+        vectors[name]=vector
     plan=attachment_plan(cards[commander]) if commander and spec.mode=='commander' and spec.varied_play else None
     if plan:
         vectors={n:dict(v,attachment=int(attachment_piece(cards[n],plan))) for n,v in vectors.items()}
@@ -80,15 +92,16 @@ def revise(catalog,deck,spec,variant='balanced',*,evaluate=True,_rules=None):
         selected[selected.index(outgoing)]=incoming;counts.subtract(remove);counts.update(add);gc+=delta
         changes.append(dict(remove=outgoing,add=incoming));return True
     def adjust(early_only=False):
+        low_key='early' if early_only else 'low'
         for _ in range(options['swaps']-len(changes)):
-            low_need=counts['low']<min(options['low'],len(selected))
+            low_need=counts[low_key]<min(options['low'],len(selected))
             high_need=not early_only and counts['high']>options['high']
             if not (low_need or high_need):break
             swapped=False
             for goal in (['low'] if low_need else [])+(['high'] if high_need else []):
-                incoming=sorted((name for name in candidates if name not in selected and (vectors[name]['low'] if goal=='low' else not vectors[name]['high'])),
+                incoming=sorted((name for name in candidates if name not in selected and (vectors[name][low_key] if goal=='low' else not vectors[name]['high'])),
                                 key=lambda name:(-priority(name),curve_value(cards[name]),name))
-                outgoing=sorted((name for name in selected if not vectors[name]['low'] and (True if goal=='low' else vectors[name]['high'])),
+                outgoing=sorted((name for name in selected if not vectors[name][low_key] and (True if goal=='low' else vectors[name]['high'])),
                                 key=lambda name:(not vectors[name]['high'],priority(name),-curve_value(cards[name]),name))
                 for add in incoming:
                     if any(exchange(add,remove) for remove in outgoing):swapped=True;break
@@ -99,11 +112,7 @@ def revise(catalog,deck,spec,variant='balanced',*,evaluate=True,_rules=None):
     # second pass fills false early slots without losing answers or closers.
     if variant=='balanced' and len(changes)<options['swaps']:
         slots=min(options['low'],len(selected))
-        early_count=sum(early_play(cards[n]) for n in selected)
-        if early_count<min(slots,counts['low']):
-            for n,v in vectors.items():
-                if v['low']:v['low']=int(early_play(cards[n]))
-            counts['low']=sum(vectors[n]['low'] for n in selected)
+        if counts['early']<min(slots,counts['low']):
             for key in ('finisher','interaction','wipe'):
                 floors[key]=counts[key]
             adjust(early_only=True)

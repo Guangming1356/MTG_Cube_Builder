@@ -1,4 +1,4 @@
-"""Rule reuse is table-local; text parsing alone may be cached across tables."""
+"""Rule reuse stays within a draft batch, catalog and configuration."""
 from dataclasses import replace
 from collections import Counter
 import random
@@ -96,3 +96,77 @@ def test_text_edits_change_the_cached_answer_and_the_cache_is_bounded():
         for n in range(8300):extra_turn(dict(text=f'Unique unrelated rules text {n}.'))
         assert _extra_turn_text.cache_info().currsize<=8192
     finally:_extra_turn_text.cache_clear()
+
+
+def test_batch_eviction_and_rejections_cannot_change_select_or_decks(fixture,monkeypatch):
+    from cube_ai.draft import PickScores
+    catalog,rows=fixture
+    spec=BuildSpec.from_dict(dict(bracket=3,deck_policy='balanced',varied_play=True))
+    scores=PickScores(catalog,spec)
+    expected=draft_pod(catalog,rows,spec,random.Random(70825))
+    monkeypatch.setattr(DeckRules,'MAX_ROLES',4)
+    monkeypatch.setattr(DeckRules,'MAX_CHECKS',6)
+    monkeypatch.setattr(PickScores,'MAX_SCORES',5)
+    for _ in range(2):
+        assert scores.rules.reasons('Warping Wail')
+        assert draft_pod(catalog,rows,spec,random.Random(70825),_scores=scores)==expected
+        assert len(scores.rules.role_cache)<=4 and len(scores.rules.checks)<=6
+        assert scores.rules.rejections.keys()<=scores.rules.checks.keys()
+        assert sum(map(len,scores.by_guild.values()))<=5
+
+
+def test_role_cache_preserves_printed_curve_and_commander_specific_flags(fixture):
+    from cube_ai.draft import PickScores
+    catalog,_=fixture
+    spec=BuildSpec(varied_play=True)
+    scores=PickScores(catalog,spec)
+    for commander,identity,spells in [
+        ('The Goose Mother','GU',['Hydroid Krasis','Counterspell','Opt']),
+        ('Wyleth, Soul of Steel','RW',['Bonesplitter','Swiftfoot Boots','Sword of Fire and Ice']),
+    ]:
+        deck=dict(commander=commander,spells=spells,identity=identity,lands=[],buildable=True,
+                  drafted=[commander,*spells,'Mind Stone'])
+        expected=revise(catalog,deck,spec,evaluate=False)
+        for _ in range(2):
+            assert revise(catalog,deck,spec,evaluate=False,_rules=scores.rules)==expected
+    roles=scores.rules.role_cache
+    assert roles['Hydroid Krasis']['low']==1 and roles['Hydroid Krasis']['early']==0
+    assert 'attachment' not in roles['Bonesplitter']
+
+
+def test_batch_rechecks_when_equivalent_spec_object_or_day_changes(fixture):
+    from cube_ai.draft import PickScores
+    from datetime import timedelta
+    catalog,rows=fixture
+    spec=BuildSpec(varied_play=True)
+    cache=PickScores(catalog,spec)
+    first=cache.rules
+    equivalent=replace(spec)
+    cache.for_table(catalog,equivalent)
+    assert cache.rules is not first and cache.rules.spec is equivalent
+    second=cache.rules
+    second.day-=timedelta(days=1)
+    cache.for_table(catalog,equivalent)
+    assert cache.rules is not second
+    assert draft_pod(catalog,rows,equivalent,random.Random(198),_scores=cache)==draft_pod(catalog,rows,spec,random.Random(198))
+
+
+def test_theme_edit_stays_in_one_request():
+    a,b=BuildSpec(),BuildSpec()
+    previous=list(b.pair_themes['RW'])
+    a.pair_themes['RW'].append('spells')
+    assert b.pair_themes['RW']==BuildSpec().pair_themes['RW']==previous
+
+
+def test_repeat_table_reuses_checks_and_roles(fixture):
+    from cube_ai.draft import PickScores
+    from cube_ai.deck_building import roles
+    catalog,rows=fixture
+    spec=BuildSpec(varied_play=True,deck_policy='balanced')
+    scores=PickScores(catalog,spec)
+    with patch('cube_ai.brackets.card_reasons',wraps=card_reasons) as checks,patch('cube_ai.deck_building.roles',wraps=roles) as assignments:
+        first=draft_pod(catalog,rows,spec,random.Random(9849),_scores=scores)
+        counts=checks.call_count,assignments.call_count
+        second=draft_pod(catalog,rows,spec,random.Random(9849),_scores=scores)
+        assert first==second and counts[0]>0 and counts[1]>3
+        assert checks.call_count==counts[0] and assignments.call_count<=counts[1]+spec.players

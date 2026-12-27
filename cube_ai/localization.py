@@ -119,7 +119,9 @@ def match_report_english(result):
     elif result.get('learning_error'):
         lines.append('Games were saved. Automatic learning could not finish. Try updating the model again.')
     from .life_review import report_lines as life_lines
+    from .opening_actions import report_lines as action_lines
     lines.extend(life_lines(summary))
+    lines.extend(action_lines(summary))
     lines.extend(['','## Game records',''])
     for game in result['games']:
         log=game['log'];winner=game.get('winner') or 'none';turns=game.get('turns')
