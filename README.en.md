@@ -50,3 +50,5 @@ Version 0.2.39 helps attacking decks put creatures on the battlefield. Select **
 Version 0.2.40 gives early commander picks a chance when their actual deck supports them. Commander **Variety** considers close alternatives in the same colors with the same number of spells. It favors supported builds for Equipment commanders. Check **Support for Equipment commanders** in a draft test for decks with fewer than three relevant pieces. The panel appears only for recognized commanders. A warning is a prompt to review the build. The underlying rule still allows you to play the deck.
 
 Version 0.2.41 reuses static card scores across tables within a batch. Dynamic pick bonuses still update after every pick. Commander Variety keeps a tighter rating window when an Equipment commander would displace a general-purpose leader.
+
+Version 0.2.42 counts each X as 1 when estimating early plays. Balanced decks can use their remaining swaps to add affordable spells while retaining interaction, board wipes and finishers. The draft test shows the average per deck. The exported audit names examples excluded from the early count.

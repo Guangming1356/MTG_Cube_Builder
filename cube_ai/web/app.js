@@ -121,6 +121,7 @@ function renderStress(s){
     ${renderCombatMix(s.combat_mix)}
     ${renderAttachments(s.attachment_support)}
     ${s.fixing_coverage?`<p>双色牌组中，${s.fixing_coverage.both_colors} / ${s.fixing_coverage.two_color} 副选入了能覆盖两色的地。包含找地地，部分地的产色取决于场面。</p>`:''}
+    ${s.early_curve?.decks?`<p>每副平均有 ${(s.early_curve.total/s.early_curve.decks).toFixed(1)} 张两费以内咒语，另有 ${(s.early_curve.excluded/s.early_curve.decks).toFixed(1)} 张因 X 或没有法术力费用而排除。每个 X 按 1 估算，不计指挥官。</p>`:''}
     ${s.role_gaps?.decks?`<p>组好的 ${s.role_gaps.decks} 副牌中，${s.role_gaps.no_wipe} 副没有扫场，${s.role_gaps.no_finisher} 副没有终结手段。按牌张标签估计。</p>`:''}
     ${s.component_check?`<p>实际组牌中 ${s.component_check.decks_with_incomplete_packages} / ${s.component_check.decks} 副的牺牲或返场组件需要复核。</p>`:''}
     ${s.draft_strength?`<p>Vintage 抓牌参考 CubeCobra 全站选牌评分：${s.draft_strength.covered} / ${s.draft_strength.total} 张有数据；其余牌沿用本项目评分。来源快照：${esc(s.draft_strength.source_last_modified)}。这不是实战胜率。</p>`:''}

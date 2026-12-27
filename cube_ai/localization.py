@@ -57,7 +57,12 @@ def audit_report_english(result):
     lines=[f"# {spec['name']}",'',f"Cards: {audit['total']}; slots: {audit['roles']}; hard errors: {audit['hard_errors']}.",
            '',f"Card snapshot: {audit['snapshot']}. Card scores are heuristics, not observed win rates.",
            '','## Main-deck mana curve','',str(audit['curve']),'','## Role density','',str(audit['role_counts']),
-           '','## Audit findings','']
+           '']
+    if early:=audit.get('early_curve'):
+        lines.extend(['## Early plays','',
+            f"An estimated {early['total']} main spells cost two mana or less. After known additional costs, counting each X as 1 and excluding missing mana costs removes {early['excluded']} more spells from this estimate. This check ignores available colors and leaves printed mana values unchanged.",''])
+        if early['examples']:lines.extend(['Excluded examples include '+', '.join(early['examples'])+'.',''])
+    lines.extend(['## Audit findings',''])
     for issue in audit['issues']:
         message=issue['message']
         match=re.fullmatch(r'(\w+) 的 (\w+) 回报缺少支持',message)

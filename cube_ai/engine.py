@@ -19,7 +19,7 @@ from .commander_rules import automatic as automatic_commander,messages as comman
 from .feedback import FeedbackStore
 from .design import VERSION as DESIGN_VERSION, design_bonus, applicable_themes, cube_design_report, studies
 from .brackets import profile, is_gc, score_adjustment, cube_report, VERSION as BRACKET_VERSION
-from .casting_costs import curve_value,report as casting_cost_report
+from .casting_costs import curve_value,early_curve,report as casting_cost_report
 from .mana import land_fixing_colors,snow_cost,snow_sources
 
 def apportion(total, weights):
@@ -377,7 +377,7 @@ def audit(catalog,rows,spec,unresolved=None,strict=False):
     from .variety import variety_report
     scopes=Counter(c.get('wipe_scope') for c in main)
     wipe_breakdown=dict(creatures=role_counts['wipe'],limited=scopes['limited'],other=scopes['other'])
-    return dict(wipe_breakdown=wipe_breakdown,variety=variety_report(main,spec),total=len(rows),roles=dict(roles),main_colors=dict(colors),curve=dict(curve),casting_costs=casting_cost_report(main),
+    return dict(wipe_breakdown=wipe_breakdown,variety=variety_report(main,spec),total=len(rows),roles=dict(roles),main_colors=dict(colors),curve=dict(curve),casting_costs=casting_cost_report(main),early_curve=early_curve(main),
         role_counts=role_counts,density_targets=density_minima(spec,spec.size-spec.commanders-spec.lands),quality_by_group=mean,pairs=pairs,fixing=dict(fixing),
         eligible_commanders=sum(c["commander"] for c in cards),automatic_commanders=sum(automatic_commander(c,spec) for c in cards),issues=issues,
         hard_errors=sum(i["severity"]=="error" for i in issues),snapshot=catalog.snapshot,
@@ -400,7 +400,12 @@ def export_run(catalog,result):
     a=result["audit"]
     lines=[f"# {result['spec']['name']}","",f"张数 {a['total']}；结构 {a['roles']}；硬性错误 {a['hard_errors']}。",
            "",f"牌库快照：{a['snapshot']}。所有牌力值是启发式评价，不是真实胜率。","",
-           "## 主牌曲线","",str(a["curve"]),"","## 角色密度","",str(a["role_counts"]),"","## 审计发现",""]
+           "## 主牌曲线","",str(a["curve"]),"","## 角色密度","",str(a["role_counts"]),""]
+    if early:=a.get('early_curve'):
+        lines.extend(['## 前期可用咒语','',
+            f"主牌中预计有 {early['total']} 张咒语可用两点以内的法术力施放。计入已识别的附加费用后，每个 X 按 1 估算，另有 {early['excluded']} 张因 X 或没有法术力费用而排除。此估算不检查颜色来源，不改变印刷法术力值。",''])
+        if early['examples']:lines.extend(['排除示例包括 '+ '、'.join(early['examples'])+'。',''])
+    lines.extend(["## 审计发现",""])
     lines.extend(f"- [{i['severity']}] {i['message']}" for i in a["issues"])
     if a.get('bracket'):
         b=a['bracket'];lines.extend(['','## Commander Bracket 构筑目标','',f"目标 {b['target']}：{b['name']}；核验 {b['reviewed']}；策略 {b['version']}。",

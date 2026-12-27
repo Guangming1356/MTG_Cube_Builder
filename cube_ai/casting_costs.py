@@ -50,6 +50,33 @@ def curve_value(card):return card.get('cast_mv',card['mv'])
 def mana_cost(card):return card.get('cast_mana_cost',card.get('mana_cost',''))
 
 
+def early_play(card):
+    """Two-mana curve estimate with X=1, separate from printed mana value.
+
+    curve_value already includes X from recognized additional costs. Only
+    charge X in the printed front cost here. Actual payment also needs
+    suitable mana sources and is evaluated independently in opening_test.
+    """
+    value=curve_value(card)
+    if value>2:return False
+    cost=card.get('mana_cost')
+    if cost is None:return True  # Legacy feature-only records.
+    front=cost.partition(' // ')[0]
+    return bool(front) and value+front.count('{X}')<=2
+
+
+def early_curve(cards):
+    total=excluded=0
+    examples=[]
+    for card in cards:
+        if early_play(card):
+            total+=1
+        elif curve_value(card)<=2:
+            excluded+=1
+            if len(examples)<6:examples.append(card['name'])
+    return dict(total=total,excluded=excluded,examples=examples)
+
+
 def messages(card):
     notes=[]
     for item in card.get('casting_requirements',[]):

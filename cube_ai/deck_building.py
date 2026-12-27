@@ -5,7 +5,7 @@ import random
 from .brackets import DeckRules,deck_report,is_gc
 from .design import deck_design_report,package_roles
 from .draft import opening_test,spell_fits_deck
-from .casting_costs import curve_value
+from .casting_costs import curve_value,early_play
 from .attachment_support import MIN_ATTACHMENTS, attachment_plan, attachment_piece
 from .combat import combat_values
 from .mana import snow_cost,snow_sources
@@ -79,20 +79,34 @@ def revise(catalog,deck,spec,variant='balanced',*,evaluate=True,_rules=None):
         if power and power['deck_gc'] is not None and gc+delta>power['deck_gc']:return False
         selected[selected.index(outgoing)]=incoming;counts.subtract(remove);counts.update(add);gc+=delta
         changes.append(dict(remove=outgoing,add=incoming));return True
-    for _ in range(options['swaps']):
-        low_need=counts['low']<min(options['low'],len(selected))
-        high_need=counts['high']>options['high']
-        if not (low_need or high_need):break
-        swapped=False
-        for goal in (['low'] if low_need else [])+(['high'] if high_need else []):
-            incoming=sorted((name for name in candidates if name not in selected and (vectors[name]['low'] if goal=='low' else not vectors[name]['high'])),
-                            key=lambda name:(-priority(name),curve_value(cards[name]),name))
-            outgoing=sorted((name for name in selected if not vectors[name]['low'] and (True if goal=='low' else vectors[name]['high'])),
-                            key=lambda name:(not vectors[name]['high'],priority(name),-curve_value(cards[name]),name))
-            for add in incoming:
-                if any(exchange(add,remove) for remove in outgoing):swapped=True;break
-            if swapped:break
-        if not swapped:break
+    def adjust(early_only=False):
+        for _ in range(options['swaps']-len(changes)):
+            low_need=counts['low']<min(options['low'],len(selected))
+            high_need=not early_only and counts['high']>options['high']
+            if not (low_need or high_need):break
+            swapped=False
+            for goal in (['low'] if low_need else [])+(['high'] if high_need else []):
+                incoming=sorted((name for name in candidates if name not in selected and (vectors[name]['low'] if goal=='low' else not vectors[name]['high'])),
+                                key=lambda name:(-priority(name),curve_value(cards[name]),name))
+                outgoing=sorted((name for name in selected if not vectors[name]['low'] and (True if goal=='low' else vectors[name]['high'])),
+                                key=lambda name:(not vectors[name]['high'],priority(name),-curve_value(cards[name]),name))
+                for add in incoming:
+                    if any(exchange(add,remove) for remove in outgoing):swapped=True;break
+                if swapped:break
+            if not swapped:break
+    adjust()
+    # Keep the original high-end trimming and share one swap budget. A
+    # second pass fills false early slots without losing answers or closers.
+    if variant=='balanced' and len(changes)<options['swaps']:
+        slots=min(options['low'],len(selected))
+        early_count=sum(early_play(cards[n]) for n in selected)
+        if early_count<min(slots,counts['low']):
+            for n,v in vectors.items():
+                if v['low']:v['low']=int(early_play(cards[n]))
+            counts['low']=sum(vectors[n]['low'] for n in selected)
+            for key in ('finisher','interaction','wipe'):
+                floors[key]=counts[key]
+            adjust(early_only=True)
     selected.sort(key=lambda name:(-draft_score(cards[name],spec),curve_value(cards[name]),name))
     result=dict(deck,spells=selected)
     result['deck_policy']=variant;result['deck_policy_changes']=changes

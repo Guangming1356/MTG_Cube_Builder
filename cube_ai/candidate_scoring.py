@@ -1,6 +1,7 @@
 """Batch the existing utility exactly; optional GPU handles only dense products."""
 import numpy as np
 from .config import GUILDS
+from .casting_costs import early_play
 from .design import package_roles,design_bonus
 from .brackets import score_adjustment
 from .acceleration import linear
@@ -10,7 +11,7 @@ def batch_utility(cards,model,spec,opponent_gift,backend='auto'):
     matrix=[];compatible=[]
     for card in cards:
         p=package_roles(card)
-        matrix.append([card['mv']<=2,card['interaction'],card['draw'],card['finisher'],card['creature'],
+        matrix.append([early_play(card),card['interaction'],card['draw'],card['finisher'],card['creature'],
             p['sacrifice']['fodder'],p['sacrifice']['outlet'],p['sacrifice']['reward'],
             p['reanimator']['entry'],p['reanimator']['return_'],p['reanimator']['target']])
         compatible.append([card['identity']=='C' or set(card['identity'])<=set(g) for g in GUILDS])

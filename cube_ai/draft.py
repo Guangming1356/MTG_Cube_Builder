@@ -10,7 +10,7 @@ from .config import GUILDS
 from .brackets import DeckRules, card_reasons, deck_report
 from .commander_rules import automatic as automatic_commander,messages as commander_messages
 from .mana import affordable,_affordable_masks,land_fixing_colors,land_source_mask,readiness_assumptions,MODEL_VERSION,snow_cost,snow_sources
-from .casting_costs import curve_value,mana_cost as casting_mana_cost,VERSION as CASTING_VERSION
+from .casting_costs import curve_value,early_play,mana_cost as casting_mana_cost,VERSION as CASTING_VERSION
 from .draft_strength import draft_score,report as draft_strength_report,mill_pair_enabled,mill_pair_bonus,MILL_PAIR
 
 READINESS_STREAM='readiness-fork-1'
@@ -408,7 +408,8 @@ def stress_test(catalog,rows,spec,trials=100,progress=lambda x:None):
     external_count=external_removal=external_classified=external_interactions=0
     commander_counts=Counter()
     attachments={}
-    checked_roles=no_wipe=no_finisher=0
+    checked_roles=no_wipe=no_finisher=early_total=early_excluded=0
+    early_tags={}
     two_color=fixed=0
     combat_counts={}
     combat_tags={}
@@ -435,6 +436,13 @@ def stress_test(catalog,rows,spec,trials=100,progress=lambda x:None):
                     fixed+=any(land_fixing_colors(catalog.cards[n]).issuperset(deck['identity'])
                                for n in deck['lands'])
                 selected=[catalog.cards[n] for n in deck['spells']]
+                for name,card in zip(deck['spells'],selected):
+                    if name not in early_tags:
+                        playable=early_play(card)
+                        early_tags[name]=(playable,not playable and curve_value(card)<=2)
+                    playable,excluded=early_tags[name]
+                    early_total+=playable
+                    early_excluded+=excluded
                 if spec.mode=='commander' and deck.get('identity'):
                     # Group by the actual build, not the bot's initial preference.
                     # Count spells only, as the commander is always available.
@@ -497,6 +505,7 @@ def stress_test(catalog,rows,spec,trials=100,progress=lambda x:None):
                     k:round(d[k]/d['decks'],2) for k in ('gear','creatures','pressure')})
                     for g,d in sorted(combat_counts.items())} or None,
                 fixing_coverage=dict(two_color=two_color,both_colors=fixed) if two_color else None,
+                early_curve=dict(decks=checked_roles,total=early_total,excluded=early_excluded) if checked_roles else None,
                 role_gaps=dict(decks=checked_roles,no_wipe=no_wipe,no_finisher=no_finisher),
                 mill_pair=mill_pair,component_check=dict(decks=valid_count,decks_with_incomplete_packages=incomplete_packages,
                     note='实际入组牌的组件提示，不等于死牌率。'),

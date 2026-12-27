@@ -48,7 +48,8 @@ def test_batch_utility_matches_scalar_with_package_and_guild_weights(fixture):
     model=feedback_model(c,dict(summary=dict(mean_early_no_spell_rate=.4,no_finisher_cast_rate=.2),guilds={}),dict(observations=[]))
     model['guilds']['BR']['pressure']=1.12
     model['guilds']['BR']['package_gaps']={'sacrifice:outlet':.7,'reanimator:return':.5}
-    cards=[c.cards[n] for n in ['Sun Titan','Blood Artist','Sol Ring','Counterspell','Phyrexian Altar','Reanimate']]
+    cards=[c.cards[n] for n in ['Sun Titan','Blood Artist','Sol Ring','Counterspell','Phyrexian Altar','Reanimate',
+                                'Hydroid Krasis','Walking Ballista','Stonecoil Serpent','Benevolent River Spirit']]
     scores,meta=batch_utility(cards,model,spec,opponent_gift,'cpu')
     assert meta['backend']=='cpu'
     for card in cards:assert scores[card['name']]==pytest.approx(utility(card,model,spec=spec),abs=2e-6)
