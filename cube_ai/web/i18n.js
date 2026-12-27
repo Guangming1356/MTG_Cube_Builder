@@ -18,6 +18,9 @@
     'Continue with ChatGPT':'使用 ChatGPT 继续'
   };
   const dynamicRules = [
+    [/^可确认先手的 (\d+) 局中，先手赢了 (\d+) 局。另有 (\d+) 局无法确认先手，已排除。$/, (_,n,w,m) => `The first player won ${w} of ${n} games with a known start. Games with an unknown start are excluded (${m}).`],
+    [/^旧版先手 (\d+) 次，新版先手 (\d+) 次，固定对手先手 (\d+) 次。另有 (\d+) 局无法确认先手，未计入等权比较。$/, (_,a,b,c,d) => `The old deck went first ${a} times, the new deck ${b} times and the reference deck ${c} times. Games with an unknown start are excluded from the equal-weight check (${d}).`],
+    [/^等权差值为 (-?\d+\.\d)%，95% 区间为 (-?\d+\.\d)% 至 (-?\d+\.\d)%。$/, (_,d,a,b) => `Equal-weight estimate ${d}%, 95% interval ${a}% to ${b}%.`],
     [/^可追踪胜局 (\d+)\/(\d+)。从全桌第 (\d+) 回合结束后开始，按胜者自己的回合开始时统计。$/, (_,n,w,t) => `Usable wins ${n}/${w}. Measurements begin after table turn ${t}, at the start of each winner’s own turns.`],
     [/^有 (\d+) 局胜者曾落后至少 (\d+) 点生命，有 (\d+) 局曾剩 (\d+) 点或更少。$/, (_,a,g,b,l) => `Wins after trailing by at least ${g} life (${a}). Wins after dropping to ${l} life or less (${b}).`],
     [/^第 (\d+) 桌第 (\d+) 局。第 (\d+) 回合胜者剩 (\d+) 点生命，落后 (\d+) 点。$/, (_,p,g,t,l,d) => `Pod ${p}, game ${g}. On turn ${t} the winner had ${l} life and trailed by ${d}.`],

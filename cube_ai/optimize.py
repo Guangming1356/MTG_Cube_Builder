@@ -27,9 +27,10 @@ from .forge import card_index, configuration, engine_name, run_battle, simulate,
 from .design import design_bonus, deck_design_report, package_roles
 from .experiment import experiment_budget, execution_resources
 from .performance import Timings
+from .turn_order import comparison_lines, cross_starts, first_player
 
 OPTIMIZATIONS=ROOT/'optimizations'
-POLICY_VERSION='forge-feedback-1.8'
+POLICY_VERSION='forge-feedback-1.9'
 TRACE_VERSION='forge-event-boundaries-2'
 _eligible_cache={}
 # Sparse self-play cannot justify cutting these efficient, broadly useful spells.
@@ -213,8 +214,11 @@ def evidence_from_match(catalog,result):
     preferred=defaultdict(Counter);preferred_pods=defaultdict(lambda:defaultdict(Counter));unattributed=0
     for r in result['games']:
         if r['outcome'] not in {'win','draw'}:continue
-        trace=game_trace(catalog,(out/r['log']).read_text(encoding='utf-8'),tables[r['pod']]['decks'],extended=True)
-        traces.append(dict(pod=r['pod'],game=r['game'],winner=r['winner'],turns=r['turns'],**trace))
+        log=(out/r['log']).read_text(encoding='utf-8')
+        trace=game_trace(catalog,log,tables[r['pod']]['decks'],extended=True)
+        starter=first_player(log,r.get('order') or [])
+        traces.append(dict(pod=r['pod'],game=r['game'],winner=r['winner'],turns=r['turns'],
+                           first_player=starter,**trace))
         decks_by_id={d['id']:d for d in tables[r['pod']]['decks']}
         order=r.get('order')
         if not isinstance(order,list):unattributed+=len(decks_by_id);order=[]
@@ -516,20 +520,59 @@ def cross_cube(catalog,before,after,protocol,out,progress=print):
     save(out/'cross_match.json',result);return result
 
 def cross_uncertainty(result):
-    """Cluster by original draft table, including all correlated fixtures/seats."""
+    """Cluster by draft table. Also check sensitivity to unequal first turns.
+
+    Within each starting role a pod has one vote, regardless of how many
+    fixtures or completed games it supplies. Resample whole pods together
+    so the three role means keep their dependence.
+    """
+    roles=('old','new','anchor')
+    strata=defaultdict(lambda:defaultdict(list))
     fixtures={f['fixture']:f for f in result['fixtures']};by_pod=defaultdict(list)
     for game in result['games']:
         if game['outcome'] not in {'win','draw'}:continue
         winner=game.get('winner') or ''
         value=1 if winner.endswith('_new') else -1 if winner.endswith('_old') else 0
-        by_pod[fixtures[game['fixture']]['pod']].append(value)
+        pod=fixtures[game['fixture']]['pod']
+        by_pod[pod].append(value)
+        first=game.get('first_player')
+        if first and first in game.get('order',()):
+            role=first.rsplit('_',1)[-1]
+            if role in roles:strata[pod][role].append(value)
     values=np.array([statistics.mean(v) for _,v in sorted(by_pod.items())])
-    if not len(values):return dict(independent_pods=0,mean_new_minus_old=None,pod_bootstrap95=None)
+    info=dict(starts=cross_starts(result),equal_start_interval=None,equal_start_difference=None,
+              start_pods={role:sum(bool(row.get(role)) for row in strata.values()) for role in roles})
+    if not len(values):return dict(independent_pods=0,mean_new_minus_old=None,pod_bootstrap95=None,**info)
     rng=np.random.default_rng(782)
-    bootstrap=np.mean(rng.choice(values,size=(2000,len(values)),replace=True),axis=1)
-    return dict(independent_pods=len(values),mean_new_minus_old=float(np.mean(values)),
+    samples=rng.integers(len(values),size=(2000,len(values)))
+    bootstrap=np.mean(values[samples],axis=1)
+    if min(info['start_pods'].values())>=6:
+        # Use the same bootstrap samples as the unadjusted comparison.
+        # Missing strata do not stand for zero wins.
+        info['equal_start_difference']=0.
+        estimates=np.zeros(len(samples))
+        complete=np.ones(len(samples),dtype=bool)
+        for role in roles:
+            data=[strata[pod].get(role) for pod in sorted(by_pod)]
+            present=np.array([bool(d) for d in data])
+            scores=np.array([statistics.mean(d) if d else 0. for d in data])
+            info['equal_start_difference']+=float(scores[present].mean())/3
+            counts=present[samples].sum(axis=1)
+            complete&=counts>0
+            estimates+=scores[samples].sum(axis=1)/np.maximum(1,counts)/3
+        if complete.mean()>=.95:
+            info['equal_start_interval']=[float(x) for x in np.quantile(estimates[complete],[.025,.975])]
+    return dict(independent_pods=len(values),mean_new_minus_old=float(np.mean(values)),**info,
         pod_bootstrap95=[float(x) for x in np.quantile(bootstrap,[.025,.975])],
         limitation='按原轮抓桌整体重采样；同桌多个交叉席位及换座对局属于同一个簇。固定预算，不因区间好看而提前停止；区间仅覆盖当前机器人和发生变化的牌组。')
+
+def start_check(uncertainty):
+    """Require both reasonable coverage and a positive sensitivity check."""
+    bounds=uncertainty.get('equal_start_interval')
+    starts=uncertainty.get('starts',{})
+    return bool(bounds and bounds[0]>0 and starts and sum(starts.values())>0
+                and 10*starts['missing']<=sum(starts.values()))
+
 
 def sampling_report(protocol,before,after,cross,training=None):
     target=len(protocol['holdout_seeds']);minimum=6
@@ -554,14 +597,25 @@ def sampling_report(protocol,before,after,cross,training=None):
 def paired_behavior(before,after):
     """Only compare game/seat observations valid in both versions."""
     indexed=[]
+    starts=[]
     for evidence in [before,after]:
+        starters={}
+        starts.append(starters)
         own={}
         for t in evidence['traces']:
+            match=re.search(r'_s(\d+)_',t.get('first_player') or '')
+            starters[t['pod'],t['game']]=int(match[1]) if match else None
             for id_,p in t['players'].items():
                 seat=int(re.search(r'_s(\d+)_',id_)[1])
                 own[(t['pod'],t['game'],seat)]=p
         indexed.append(own)
-    a,b=indexed;shared=sorted(set(a)&set(b))
+    a,b=indexed
+    overlap=set(a)&set(b)
+    unequal={k[:2] for k in overlap if starts[0][k[:2]]!=starts[1][k[:2]]
+             and None not in (starts[0][k[:2]],starts[1][k[:2]])}
+    unknown={k[:2] for k in overlap if None in (starts[0][k[:2]],starts[1][k[:2]])}
+    # Preserve compatibility with legacy traces, but label unverified pairs.
+    shared=sorted(k for k in overlap if k[:2] not in unequal)
     metrics={}
     for field in ['no_spell_first4_rate','finisher_casts','interaction_casts','spellcasts']:
         metrics[field]=dict(before=statistics.mean(a[k][field] for k in shared) if shared else None,
@@ -571,6 +625,7 @@ def paired_behavior(before,after):
         metrics[field]=dict(before=statistics.mean(a[k][field] for k in cycle_pairs) if cycle_pairs else None,
                            after=statistics.mean(b[k][field] for k in cycle_pairs) if cycle_pairs else None)
     return dict(paired_player_observations=len(shared),paired_games=len({k[:2] for k in shared}),metrics=metrics,
+        different_starts_excluded=len(unequal),unverified_starts=len(unknown),
         complete_cycle_paired_observations=len(cycle_pairs),
         limitation='仅比较两版都正常完成的同种子/局序/玩家席位；同桌重复相关。异常导致缺失选择偏差，行为不是独立牌力标签。')
 
@@ -603,6 +658,15 @@ def _finish_revision(catalog,out,progress=print):
         save(out/f'holdout_evidence_{label}.json',timing.call('holdout_trace_'+label,evidence_from_match,catalog,read(f'holdout_match_{label}.json')))
     if not (out/'cross_match.json').exists():timing.call('cross_forge',cross_cube,catalog,read('holdout_match_before.json'),read('holdout_match_after.json'),protocol,out,progress)
     before=read('holdout_evidence_before.json');after=read('holdout_evidence_after.json');cross=read('cross_match.json')
+    # Resume older scheduled evaluations from local evidence without
+    # playing extra games or inventing starts from the submitted order.
+    if 'starts' not in (cross.get('uncertainty') or {}):
+        for game in cross['games']:
+            if game['outcome'] not in ('win','draw'):continue
+            log=out/'cross'/Path(game.get('log') or '').name
+            if log.is_file():
+                game['first_player']=first_player(log.read_text(encoding='utf8'),game.get('order') or [])
+        cross['uncertainty']=cross_uncertainty(cross)
     sampling=sampling_report(protocol,before,after,cross,read('training_evidence.json'))
     interval=sampling['cross']['pod_bootstrap95'];margin=sampling['cross']['mean_new_minus_old']
     strict=audit(catalog,rows,spec,strict=True)
@@ -615,7 +679,8 @@ def _finish_revision(catalog,out,progress=print):
         native_completion=after['summary']['completed']>=before['summary']['completed'] and after['summary']['skipped_pods']==0,
         cross_evidence=cross['attempted']>=9 and cross['summary'].get('win',0)+cross['summary'].get('draw',0)>=cross['attempted']*.9,
         sampling_adequacy=sampling['adequate'],
-        observed_cross_regression=bool(interval and interval[0]>0 and margin>0))
+        cross_advantage=bool(interval and interval[0]>0 and margin>0),
+        equal_start_advantage=start_check(sampling['cross']))
     status='provisional' if all(gates.values()) else 'experimental'
     if not (out/'exported_candidate.json').exists() or read('exported_candidate.json')['provenance'].get('validation_status')!=status:
         candidate['spec']['name']+=' · Forge反馈改进候选'
@@ -632,20 +697,23 @@ def _finish_revision(catalog,out,progress=print):
     with (out/'swaps.csv').open('w',encoding='utf-8-sig',newline='') as f:
         writer=csv.DictWriter(f,fieldnames=['remove','add','role','identity','reason']);writer.writeheader()
         writer.writerows({k:r[k] for k in writer.fieldnames} for r in selection['swaps'])
-    lines=['# Forge 数据反馈改进报告','',f'状态：{status}；替换 {len(selection["swaps"])} 张；{len(rows)} 张原版保留。','',
-        '## Problem','用实际对局及轮抓后可构筑牌组改进 Cube。','',
-        '## Inputs',f'训练 {report["training"]["completed"]}/{report["training"]["attempted"]} 局；{len(protocol["ranking_seeds"])} 桌开发轮抓。独立结构测试 {structural_pods} 桌、{structural_pods*3} 副牌组；新旧各 {holdout_pods*3} 局；交叉 {cross["attempted"]} 局。','',
-        '## Checks performed','按整桌保留独立种子；卡表先冻结；每次替换严格审计；同色、同费用档、生物密度保留；引擎异常排除；每三局轮换座位。','',
-        '## Findings',f'结构指标（不是胜率）：均值 {paired["mean_before"]:.6f} → {paired["mean_after"]:.6f}；第10百分位 {paired["p10_before"]:.6f} → {paired["p10_after"]:.6f}；色组差 {paired["gap_before"]:.6f} → {paired["gap_after"]:.6f}。',
+    from .localization import gate_lines
+    decision='暂定改进版' if status=='provisional' else '实验候选'
+    lines=['# Forge 数据反馈改进报告','',f'状态：{decision}；替换 {len(selection["swaps"])} 张；{len(rows)} 张原版保留。','',
+        '## 改进目标','用实际对局及轮抓后可构筑牌组改进 Cube。','',
+        '## 评估样本',f'训练 {report["training"]["completed"]}/{report["training"]["attempted"]} 局；{len(protocol["ranking_seeds"])} 桌开发轮抓。独立结构测试 {structural_pods} 桌、{structural_pods*3} 副牌组；新旧各 {holdout_pods*3} 局；交叉 {cross["attempted"]} 局。','',
+        '## 检查方法','按整桌保留独立种子；卡表先冻结；每次替换严格审计；同色、同费用档、生物密度保留；引擎异常排除；每三局轮换座位。','',
+        '## 评估结果',f'结构指标（不是胜率）：均值 {paired["mean_before"]:.6f} → {paired["mean_after"]:.6f}；第10百分位 {paired["p10_before"]:.6f} → {paired["p10_after"]:.6f}；色组差 {paired["gap_before"]:.6f} → {paired["gap_after"]:.6f}。',
         f'按整桌重采样的结构差95%区间：{paired["pod_bootstrap95"]}。',
         f'实战前后：{json.dumps(before["summary"],ensure_ascii=False)} → {json.dumps(after["summary"],ensure_ascii=False)}。',
         f'交叉对局：{json.dumps(cross["summary"],ensure_ascii=False)}。','',
+        *comparison_lines(sampling,english=False),
         f'独立桌数与交叉差区间：{json.dumps(sampling,ensure_ascii=False)}。','',
         f'共同正常对局的行为对比：{json.dumps(report["behavior"],ensure_ascii=False)}。','',
-        '## Decision',f'门槛：{json.dumps(gates,ensure_ascii=False)}。'+('可作为暂定改进版；实战优势仍待更多整桌样本确认。' if status=='provisional' else '仅保留实验版本，未达到全部改进门槛，不能宣称优于原版。'),'',
-        '## Risks',report['limitation']+' 自己的回合没有施放不等于卡手；未施放不等于抽到的死牌。每局必有一名胜者，因此同一Cube自我对局的平均胜率不能衡量整体升级。','',
-        '## Next actions','继续积累新轮抓桌；仅在新的开发数据上调整，再声明新的保留集；不以人工作牌力标签为必要输入。','',
-        '## Artifacts',f'新版 runs/{revision["run_id"]}；protocol.json、training_evidence.json、selection.json、holdout*.json、cross_match.json、cross/*.log、swaps.csv。','',
+        '## 各项采用门槛','\n'.join(gate_lines(gates,english=False)),('可作为暂定改进版；实战优势仍待更多整桌样本确认。' if status=='provisional' else '仅保留实验版本，未达到全部改进门槛，不能宣称优于原版。'),'',
+        '## 局限',report['limitation']+' 自己的回合没有施放不等于卡手；未施放不等于抽到的死牌。每局必有一名胜者，因此同一Cube自我对局的平均胜率不能衡量整体升级。','',
+        '## 下一步','继续积累新轮抓桌；仅在新的开发数据上调整，再声明新的保留集；不以人工作牌力标签为必要输入。','',
+        '## 相关文件',f'新版 runs/{revision["run_id"]}；protocol.json、training_evidence.json、selection.json、holdout*.json、cross_match.json、cross/*.log、swaps.csv。','',
         '## 替换明细','']
     lines.extend(f'- {r["remove"]} → **{r["add"]}**（{r["identity"]}）：{r["reason"]}' for r in selection['swaps'])
     (out/'report.md').write_text('\n\n'.join(lines)+'\n',encoding='utf-8')

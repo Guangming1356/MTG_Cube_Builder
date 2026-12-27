@@ -68,10 +68,11 @@ def test_malformed_turns_cannot_change_verified_winner(bad):
 def test_cached_result_recomputes_observations_without_editing_storage(tmp_path,monkeypatch):
     order=['a','b']
     log=native(order,10,{1:['Add To Stack: Ai(1)-a cast Opt']})
-    stale=dict(forge.parse_log(log),opening_actions={'stale':1})
+    stale=dict(forge.parse_log(log),opening_actions={'stale':1},first_player='b')
     for name in ['java','jar','a.dck','b.dck']:(tmp_path/name).write_bytes(b'test')
     monkeypatch.setattr(sim_cache,'get',lambda key:dict(record=stale,log=log))
     config=dict(java=str(tmp_path/'java'),jar=str(tmp_path/'jar'),game_format='Draft')
     r=forge._cached_battle(config,tmp_path,order,7,40,tmp_path,'out.log')
     assert r['cache_hit'] and r['opening_actions']['a']==dict(cast=True,attacked=False)
     assert stale['opening_actions']=={'stale':1}
+    assert r['first_player']=='a' and stale['first_player']=='b'

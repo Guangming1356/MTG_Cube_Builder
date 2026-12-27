@@ -38,6 +38,20 @@ const life = {sampled:30,wins:31,after_turn:12,behind:9,gap_threshold:15,low:4,l
 const html = renderLife({summary:{life_review:life},games:[{pod:1,game:1,log:'pod001_game001.log'}]},'/matches/example/');
 assert.ok(html.includes('href="/matches/example/pod001_game001.log"'));
 const text = value => ({nodeType: 3, nodeValue: value});
+const startsContext={esc:s=>s.replace('<','&lt;')};
+vm.runInNewContext(source.slice(source.indexOf('function renderStarts('),source.indexOf('function renderOpeningActions(')),startsContext);
+assert.equal(startsContext.renderStarts(undefined),'');
+assert.equal(startsContext.renderCrossStarts({}),'');
+const startHtml=startsContext.renderStarts({games:10,wins:4,missing:1,groups:{'<R':{starts:2,seats:4}}});
+assert.ok(startHtml.includes('&lt;R') && startHtml.includes('<td>2</td><td>4</td>'));
+const starts={old:8,new:4,anchor:1,missing:2};
+const crossHtml=startsContext.renderCrossStarts({starts,equal_start_interval:[-.2,.3],equal_start_difference:.04},false);
+assert.ok(crossHtml.includes('等权比较未能确认新版占优。'));
+assert.ok(startsContext.renderCrossStarts({starts},false).includes('先手样本不足'));
+const firstLine=text('可确认先手的 10 局中，先手赢了 4 局。另有 1 局无法确认先手，已排除。');
+const crossLine=text('旧版先手 8 次，新版先手 4 次，固定对手先手 1 次。另有 2 局无法确认先手，未计入等权比较。');
+const equalLine=text('等权差值为 4.0%，95% 区间为 -20.0% 至 30.0%。');
+assert.ok(startHtml.includes(firstLine.nodeValue) && crossHtml.includes(crossLine.nodeValue) && crossHtml.includes(equalLine.nodeValue));
 const optionText = text('选项');
 const option = new Element('OPTION', [optionText]);
 const report = new Element('A');
@@ -57,7 +71,7 @@ const gameLink = text('第 2 桌第 2 局。第 25 回合胜者剩 4 点生命�
 for (const line of [sample, thresholds, gameLink]) assert.ok(html.includes(line.nodeValue));
 const wipes = text('主牌有 39 张群体生物解牌，另有 7 张范围有限、3 张只处理非生物。只有第一类计入扫场下限，实际效果取决于费用、时机和场面。');
 const fixing = text('双色牌组中，259 / 269 副选入了能覆盖两色的地。包含找地地，部分地的产色取决于场面。');
-const root = new Element('HTML', [new Element('P',[sample]),new Element('P',[thresholds]),new Element('A',[gameLink]),new Element('P',[wipes]),new Element('P',[fixing]),new Element('SUMMARY',[usage]),new Element('P',[earlyCurve]),new Element('H3',[actionsHeading]),new Element('P',[gaps]),new Element('DIV',[pair]),new Element('DIV',[learning]),new Element('DIV', [content]), new Element('DIV', [dynamic]), new Element('DIV', [metric]), option, report]);
+const root = new Element('HTML', [new Element('P',[sample]),new Element('P',[thresholds]),new Element('A',[gameLink]),new Element('P',[wipes]),new Element('P',[fixing]),new Element('SUMMARY',[usage]),new Element('P',[earlyCurve]),new Element('H3',[actionsHeading]),... [firstLine,crossLine,equalLine].map(t=>new Element('P',[t])),new Element('P',[gaps]),new Element('DIV',[pair]),new Element('DIV',[learning]),new Element('DIV', [content]), new Element('DIV', [dynamic]), new Element('DIV', [metric]), option, report]);
 const selector = new Element('SELECT');
 const preview = new Element('DIV');
 let observer;
@@ -67,6 +81,9 @@ const context = {document: {documentElement: root, getElementById: id => id === 
   fetch: async () => ({ok: true, json: async () => ({'前期行动':translations['前期行动'],'你好': 'Hello', '选项': 'Option', '再见': 'Goodbye', '颜色身份': 'Color identity'})})};
 vm.runInNewContext(fs.readFileSync(process.argv[2], 'utf8'), context);
 setImmediate(() => {
+  assert.match(firstLine.nodeValue,/first player won 4 of 10/);
+  assert.match(crossLine.nodeValue,/old deck went first 8 times, the new deck 4 times/);
+  assert.equal(equalLine.nodeValue,'Equal-weight estimate 4.0%, 95% interval -20.0% to 30.0%.');
   assert.equal(content.nodeValue, 'Hello');
   assert.match(sample.nodeValue, /Usable wins 30\/31.*table turn 12/);
   assert.match(thresholds.nodeValue, /15 life \(9\).*10 life or less \(4\)/);
@@ -92,6 +109,7 @@ setImmediate(() => {
   assert.equal(gameLink.nodeValue, '第 2 桌第 2 局。第 25 回合胜者剩 4 点生命，落后 22 点。');
   assert.equal(wipes.nodeValue, '主牌有 39 张群体生物解牌，另有 7 张范围有限、3 张只处理非生物。只有第一类计入扫场下限，实际效果取决于费用、时机和场面。');
   assert.equal(actionsHeading.nodeValue,'前期行动');
+  assert.ok(startHtml.includes(firstLine.nodeValue) && crossHtml.includes(equalLine.nodeValue));
   assert.equal(content.nodeValue, '再见');
   assert.match(pair.nodeValue,/同时入组 6 副/);
   assert.equal(learning.nodeValue, '可用于学习的对局 10 · 轮抽桌 2 · 牌池来源 1');

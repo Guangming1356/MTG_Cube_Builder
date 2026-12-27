@@ -121,16 +121,46 @@ def match_report_english(result):
     from .life_review import report_lines as life_lines
     from .opening_actions import report_lines as action_lines
     lines.extend(life_lines(summary))
-    lines.extend(action_lines(summary))
+    from .turn_order import report_lines as start_lines
+    lines.extend(['',*action_lines(summary),*start_lines(summary)])
     lines.extend(['','## Game records',''])
     for game in result['games']:
         log=game['log'];winner=game.get('winner') or 'none';turns=game.get('turns')
-        lines.append(f"- Pod {game['pod']+1}, game {game['game']+1}: {game['outcome']}; winner: {winner}; turns: {turns if turns is not None else 'unknown'}; [log]({log})")
+        lines.append(f"- Pod {game['pod']+1}, game {game['game']+1}: {game['outcome']}; first player: {game.get('first_player') or '—'}; winner: {winner}; turns: {turns if turns is not None else 'unknown'}; [log]({log})")
     return '\n'.join(lines)+'\n'
+
+
+GATE_LABELS={
+    'hard_constraints': '合法性、颜色与密度限制',
+    'all_buildable': '测试牌组均可合法构筑',
+    'structural_mean': '结构均值改善',
+    'structural_lower_tail': '较弱牌组没有退步',
+    'structural_interval': '结构差异区间支持改善',
+    'structural_balance': '色组差距没有明显扩大',
+    'no_guild_regression': '各色组没有明显回退',
+    'native_completion': '新版正常完成情况',
+    'cross_evidence': '交叉对局有效记录充足',
+    'sampling_adequacy': '独立样本量充足',
+    'observed_cross_regression': '交叉胜负差异区间支持新版改善',
+    'cross_advantage': '交叉胜负差异区间支持新版改善',
+    'equal_start_advantage': '平衡三种先手情况后仍支持新版改善',
+}
+
+
+def gate_lines(gates, english=True):
+    lines=[]
+    for key,passed in gates.items():
+        label=GATE_LABELS.get(key,key)
+        if english:
+            lines.append(f"- {translate_text(label)} — {'passed' if passed else 'not passed'}")
+        else:
+            lines.append(f"- {label} — {'通过' if passed else '未达到'}")
+    return lines
 
 
 def optimization_report_english(result):
     """Render the decision, measured outcomes, gates, and each proposed swap."""
+    from .turn_order import comparison_lines
     s=result['structural'];t=result['training'];cross=result['cross']
     lines=['# Forge feedback optimization report','',f"Status: {result['status']}; proposed swaps: {len(result['swaps'])}.",
         f"Training games completed: {t['completed']}/{t['attempted']}.",
@@ -144,8 +174,8 @@ def optimization_report_english(result):
         f"Behavior comparison: {json.dumps(_report_data(result.get('behavior',{})),ensure_ascii=False,sort_keys=True)}.",
         f"Sampling: {json.dumps(_report_data(result.get('sampling',{})),ensure_ascii=False,sort_keys=True)}.",
         f"Budget: {json.dumps(_report_data(result.get('budget',{})),ensure_ascii=False,sort_keys=True)}.",
-        '', '## Acceptance gates','']
-    lines.extend(f"- {key}: {'passed' if value else 'not passed'}" for key,value in result['gates'].items())
+        '', *comparison_lines(result.get('sampling')), '## Acceptance gates','']
+    lines.extend(gate_lines(result["gates"]))
     lines.extend(['', '## Interpretation','',
         ('The candidate is provisional and requires more independent pods.' if result['status']=='provisional' else 'This is an experimental candidate; not all acceptance gates passed.'),
         'Structural metrics use automated drafts and heuristic features. Forge matches use its native AI; these results do not prove color balance, fun, or human win rates.',

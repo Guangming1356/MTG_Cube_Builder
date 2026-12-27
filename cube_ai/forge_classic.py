@@ -160,8 +160,10 @@ def simulate(catalog,rows,spec,pods=10,games_per_pod=8,clock_seconds=90,progress
             text+='\n'.join(life)+'\n\n'
         if actions:=forge.action_lines(summary,english=False):
             text+='\n'.join(actions)+'\n'
+        if starts:=forge.start_lines(summary,english=False):
+            text+='\n'.join(starts)+'\n'
         text+='## 每局记录\n\n'
-        text+='\n'.join(f'- 桌 {r["pod"]+1} 局 {r["game"]+1}：{r["outcome"]}；胜者 {r["winner"]}；日志 [{r["log"]}]({r["log"]})' for r in records)
+        text+='\n'.join(f'- 桌 {r["pod"]+1} 局 {r["game"]+1}：{r["outcome"]}，先手 {r.get("first_player") or "—"}；胜者 {r["winner"]}；日志 [{r["log"]}]({r["log"]})' for r in records)
         if learning:=result.get('learning'):
             text+=f"\n\n## 两人对局累计学习记录\n\n可用 {learning['games']} 局，轮抽 {learning['independent_groups']} 桌，牌池来源 {learning['independent_cube_families']} 组。\n"
             text+=f"引擎不匹配 {learning['excluded_engine_games']}，牌池不匹配 {learning['excluded_pool_games']}，证据不一致 {learning['excluded_evidence_games']}，周期不足 {learning['censored_games']}。\n"

@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .life_review import annotate as annotate_life, summarize_life, report_lines as life_lines
+from .turn_order import first_player, summarize_starts, report_lines as start_lines
 from .opening_actions import opening_actions, summarize_actions, report_lines as action_lines
 from .config import ROOT
 from .draft import draft_pod, PickScores
@@ -284,8 +285,10 @@ def parse_log(log,returncode=0,process_timeout=False):
 
 def annotate(record,log,order,game_format):
     # Old cache entries may lack observations or contain stale ones.
+    record.pop('first_player',None)
     record.pop('opening_actions',None)
     if record.get('outcome') in ('win','draw'):
+        record['first_player']=first_player(log,order)
         actions=opening_actions(log,order)
         if actions:record['opening_actions']=actions
     return annotate_life(record,log,order,game_format)
@@ -410,7 +413,8 @@ def summarize(records,pods):
     independent={g:len({p['pod'] for p in pods if p.get('pod') in completed_pods and
         any(d.get('buildable') and d.get('identity')==g for d in p['decks'])}) for g in groups}
     diagnostics=Counter(finding['code'] for record in records for finding in record.get('diagnostics',[]))
-    return dict(opening_actions=summarize_actions(records,identities),life_review=summarize_life(records),outcomes=dict(outcomes),games=len(records),completed=outcomes['win']+outcomes['draw'],diagnostics=dict(diagnostics),
+    return dict(turn_order=summarize_starts(records,identities),
+        opening_actions=summarize_actions(records,identities),life_review=summarize_life(records),outcomes=dict(outcomes),games=len(records),completed=outcomes['win']+outcomes['draw'],diagnostics=dict(diagnostics),
         executed_games=sum(not r.get('cache_hit') for r in records),reused_games=sum(bool(r.get('cache_hit')) for r in records),
         completed_draft_pods=len(completed_pods),independent_pods_by_guild=independent,
         guilds={g:dict(c,win_rate=round(c['wins']/c['appearances'],3),wilson95=wilson(c['wins'],c['appearances'])) for g,c in sorted(groups.items())},
@@ -499,8 +503,10 @@ def simulate(catalog,rows,spec,pods=10,games_per_pod=3,clock_seconds=90,progress
             text+='\n'.join(life)+'\n\n'
         if actions:=action_lines(result['summary'],english=False):
             text+='\n'.join(actions)+'\n'
+        if starts:=start_lines(result['summary'],english=False):
+            text+='\n'.join(starts)+'\n'
         text+='## 每局记录\n\n'
-        text+='\n'.join(f'- 桌 {r["pod"]+1} 局 {r["game"]+1}：{r["outcome"]}；胜者 {r["winner"]}；回合 {r["turns"]}；日志 [{r["log"]}]({r["log"]})' for r in records)
+        text+='\n'.join(f'- 桌 {r["pod"]+1} 局 {r["game"]+1}：{r["outcome"]}，先手 {r.get("first_player") or "—"}；胜者 {r["winner"]}；回合 {r["turns"]}；日志 [{r["log"]}]({r["log"]})' for r in records)
         (out/'report.md').write_text(text+'\n',encoding='utf-8')
         with zipfile.ZipFile(out/'evidence.zip','w',zipfile.ZIP_DEFLATED) as archive:
             for p in evidence_files(out):archive.write(p,p.relative_to(out))

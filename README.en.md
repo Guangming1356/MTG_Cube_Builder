@@ -54,3 +54,5 @@ Version 0.2.41 reuses static card scores across tables within a batch. Dynamic p
 Version 0.2.42 counts each X as 1 when estimating early plays. Balanced decks can use their remaining swaps to add affordable spells while retaining interaction, board wipes and finishers. The draft test shows the average per deck. The exported audit names examples excluded from the early count.
 
 Version 0.2.43 adds an Opening actions table to Forge results and both reports. Compare the share of seats that cast a spell on their first two turns with the share that attacked by their fifth turn. The counts use final deck colors. Each batch reuses card checks and roles to speed up repeated drafts.
+
+Version 0.2.44 shows who actually went first in Commander and Vintage. In three-player cross-play, the optimizer checks that a candidate still leads after giving equal weight to games started by each of the three decks. The Forge results and the exported reports explain how the check works.

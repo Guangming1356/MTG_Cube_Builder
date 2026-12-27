@@ -77,9 +77,12 @@ assert FEATURE_VERSION=='ontology-1.9'
 from cube_ai.engine import completes_combo
 assert completes_combo(['Felidar Guardian','Wispweaver Angel'])
 assert not completes_combo(['Restoration Angel','Wispweaver Angel'])
+from cube_ai.turn_order import first_player,summarize_starts
 from cube_ai.opening_actions import opening_actions,summarize_actions
 from cube_ai.life_review import winner_life
 test_log=chr(10).join([f'Turn: Turn {i} (Ai({1 if i%2 else 2})-{"a" if i%2 else "b"})' for i in range(1,9)]+['Life: Life: Ai(1)-a 20 > 5','Turn: Turn 9 (Ai(1)-a)'])
+assert first_player(test_log,['b','a'])=='a' and not first_player('', ['a','b'])
+assert summarize_starts([dict(order=['b','a'],outcome='win',winner='a',first_player='a')],dict(a='U',b='R'))['wins']==1
 test_actions=opening_actions(test_log.replace('Turn: Turn 2', 'Add To Stack: Ai(1)-a cast Opt'+chr(10)+'Turn: Turn 2'), ['a','b'])
 assert test_actions['a']==dict(cast=True,attacked=False) and test_actions['b']==dict(cast=False,attacked=None)
 assert summarize_actions([dict(order=['a','b'],outcome='win',opening_actions=test_actions)],{'a':'U','b':'R'})['total']['attacked_seats']==1
@@ -299,7 +302,7 @@ print(json.dumps(dict(front_aliases=len(pairs),trace_names=len(trace_name_pairs(
                     lazy_solver_import=True,full_cube_generation=True,calibration_reference_validation=True,blocker_display_validation=True,
                     colorless_preference_validation=True,commander_mana_validation=True,paper_release_validation=True,
                     scoped_rules_validation=True,catalog_cache_format_validation=True,early_result_recording_validation=True,
-                    deck_policy_validation=True,entry_cost_validation=True,commander_selection_validation=True,mana_payment_validation=True,readiness_stream_validation=True,rules_scope_validation=True,classic_forge_validation=True,classic_learning_validation=True,vintage_pair_validation=True,subtype_validation=True,sacrifice_validation=True,variety_validation=True,commander_usage_validation=True,fixing_validation=True,wipe_validation=True,life_review_validation=True,combat_mix_validation=True,attachment_validation=True,early_curve_validation=True,opening_actions_validation=True,batch_rules_validation=True)
+                    deck_policy_validation=True,entry_cost_validation=True,commander_selection_validation=True,mana_payment_validation=True,readiness_stream_validation=True,rules_scope_validation=True,classic_forge_validation=True,classic_learning_validation=True,vintage_pair_validation=True,subtype_validation=True,sacrifice_validation=True,variety_validation=True,commander_usage_validation=True,fixing_validation=True,wipe_validation=True,life_review_validation=True,combat_mix_validation=True,attachment_validation=True,early_curve_validation=True,opening_actions_validation=True,batch_rules_validation=True,turn_order_validation=True)
         args.out.write_text(json.dumps(report,indent=2),encoding='utf8');print(json.dumps(report),flush=True)
     finally:
         if url:
