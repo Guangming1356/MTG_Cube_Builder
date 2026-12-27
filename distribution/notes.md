@@ -1,15 +1,15 @@
-## 0.2.40 — More commanders get a turn
+## 0.2.41 — Faster repeated drafts and a closer check on commander swaps
 
-- In Commander **Variety**, early picks get more weight when the spells that make the cut complement the commander. Alternatives must have the same colors, the same number of spells and a similar score. Standard and traditional draft priorities are unchanged.
-- Wyleth can use Equipment or beneficial Auras. Jor Kadeen needs Equipment. The assistant checks cards in the deck, skips tutors and hostile Auras, and protects the support when smoothing the curve. The draft report flags builds with fewer than three relevant cards for selected commanders. The check is a card-text estimate and leaves a legal fallback available.
-- With the same 1,800 drafted pools across six seeded Cubes, distinct commanders rose from 132 to 149. The most frequent commander appeared 67 times, down from 117. Mean commander rating fell from 3.57 to 3.52. The rating is a heuristic. These measurements describe bot choices.
+- Draft tests and candidate searches reuse the fixed part of card scores within a batch. Each seat still adjusts for the changing curve, lands, commanders, Equipment and board wipes after each pick. A comparison of 180 three-player drafts produced identical packs, decks and random states with the cache on or off.
+- In six alternating runs of 100 tables, with 40 sample hands per deck, median draft and deck-building CPU time fell by 21% on the test machine. Forge games were timed separately.
+- In 22 paired, deliberately targeted Forge games, the red-white seat won 7 games with the older strategy and 2 with the broader Equipment swaps of 0.2.40. Having enough pieces alone was a poor signal in this sample. When a specialist is among the options, the assistant now keeps a tighter score window around a supported leader. The six-Cube test still used 147 commanders in 1,800 decks, compared with 132 in 0.2.39.
 
 Extract the Windows x64 ZIP and double-click **启动Cube助手.exe**. English is the default. Keep your old data folder.
 
-## 0.2.40 更多指挥官有机会上场
+## 0.2.41 加快连续轮抓，收紧装备指挥官换将条件
 
-- 指挥官娱乐风格会给先抓到且与实际入组牌有配合的指挥官更多机会。备选方案必须同色、咒语数相同且评分接近。经典风格和传统轮抓沿用原选牌偏好。
-- Wyleth 可以利用装备或增益灵气，Jor Kadeen 需要装备。程序按入组牌估算，排除检索牌和限制对手的灵气，调整曲线时保留关键配合。遇到可识别的装备指挥官时，轮抓报告会列出配合牌少于三张的牌组。仍可在没有更好选择时使用原有合法方案。
-- 六套固定种子的 Cube、相同的 1,800 份抓牌池，实际使用的指挥官从 132 位增加至 149 位。使用最多的一位从 117 次降至 67 次。指挥官平均估分从 3.57 降至 3.52。这些数据反映机器人选将情况。
+- 轮抓测试和候选搜索在同一批次内复用固定的单牌评分。每个座位在抓牌后仍会根据曲线、地、指挥官、装备和扫场重新调整优先级。开关缓存对照 180 桌，牌包、成牌和随机数状态完全一致。
+- 本机交替测试六轮，每轮 100 桌，每副牌模拟 40 手牌，轮抓和组牌的 CPU 时间中位数下降约 21%。Forge 实战另计。
+- 专门选出发生装备换将的牌桌，22 对有效对局中，红白座位从旧策略的 7 胜降到 0.2.40 的 2 胜。只看配合牌张数容易高估这类牌组。现在候选中有装备指挥官时，若原方案有配合，所有备选都要满足更严格的评分要求。六套 Cube 共 1,800 副成牌，仍用到 147 位指挥官，0.2.39 为 132 位。
 
 解压完整 Windows x64 压缩包，双击 **启动Cube助手.exe**。新安装默认英文，可切换中文。请保留存有个人数据的旧文件夹。

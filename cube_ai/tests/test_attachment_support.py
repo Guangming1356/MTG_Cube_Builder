@@ -90,3 +90,22 @@ def test_stress_support_only_includes_final_spells(catalog, monkeypatch):
     stats = draft.stress_test(catalog, rows, spec, 5)
     assert stats['attachment_support'] == [
         dict(name='Wyleth, Soul of Steel', plan='both', decks=15, low=5, total=40)]
+
+
+def test_equipment_count_alone_does_not_replace_a_stronger_generic_leader(catalog):
+    cards = catalog.cards
+    names = ['Bonesplitter', 'Sticky Fingers', 'Feather of Flight', 'Glimmer Lens']
+    generic = ((30., 3.8), cards['Aurelia, the Warleader'], 'RW', names)
+    tempting = ((29.98, 3.4), cards['Wyleth, Soul of Steel'], 'RW', names)
+    close = ((29.98, 3.5), cards['Wyleth, Soul of Steel'], 'RW', names)
+    assert draft._varied_commander(cards, [tempting, generic], generic) == generic
+    assert draft._varied_commander(cards, [close, generic], generic) == close
+
+
+def test_rejecting_an_equipment_swap_does_not_promote_a_distant_third_option(catalog):
+    cards = catalog.cards
+    names = ['Bonesplitter', 'Sticky Fingers', 'Feather of Flight', 'Glimmer Lens']
+    best = ((30., 3.8), cards['Aurelia, the Warleader'], 'RW', names)
+    specialist = ((29.99, 3.4), cards['Wyleth, Soul of Steel'], 'RW', names)
+    other = ((29.98, 3.38), cards['Sophina, Spearsage Deserter'], 'RW', names)
+    assert draft._varied_commander(cards, [specialist, other, best], best) == best

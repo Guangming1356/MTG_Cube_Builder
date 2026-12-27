@@ -51,7 +51,12 @@ class DraftWorkspace:
         from collections import OrderedDict
         if limit<1 or max_bytes<1:raise ValueError('轮抓缓存容量需为正数')
         self.catalog=catalog;self.settings=spec.to_dict();self.entries=OrderedDict();self.limit=limit
-        self.max_bytes=max_bytes;self.bytes_used=0;self._codes={}
+        # Reserve space from the same budget. Tiny workspaces retain their
+        # previous behavior and avoid allocating the extra dictionaries.
+        from .draft import PickScores
+        reserve=2*1024**2 if max_bytes>=8*1024**2 else 0
+        self.scores=PickScores(catalog,spec) if reserve else None
+        self.max_bytes=max_bytes-reserve;self.bytes_used=0;self._codes={}
 
     def _layout(self,packs):
         # A lossless code for each (name, role), not a hash of only picked cards.
@@ -78,7 +83,7 @@ class DraftWorkspace:
             # Only bytes created by this workspace are unpickled. No disk/input
             # pickle is accepted, and callers cannot mutate cached evidence.
             return pickle.loads(zlib.decompress(payload)),True
-        pod=draft_pod(catalog,rows,spec,rng,prefs,readiness_hands=0,_packs=packs)
+        pod=draft_pod(catalog,rows,spec,rng,prefs,readiness_hands=0,_packs=packs,_scores=self.scores)
         result=(pod,summarize(pod))
         payload=zlib.compress(pickle.dumps(result,protocol=5),level=1)
         weight=(sys.getsizeof(payload)+sys.getsizeof(layout[1])+sys.getsizeof(layout[0])

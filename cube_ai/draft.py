@@ -126,7 +126,20 @@ def deal(catalog,rows,spec,rng):
         rng.shuffle(pack);packs.append(pack)
     return packs
 
-def draft_pod(catalog,rows,spec,rng,preferred_guilds=None,readiness_hands=40,_packs=None):
+class PickScores:
+    """Small session-local cache. No picked cards or RNG state are retained."""
+    def __init__(self,catalog,spec):
+        self.catalog=catalog
+        self.settings=spec.to_dict()
+        self.by_guild={g:{} for g in GUILDS}
+
+    def for_table(self,catalog,spec):
+        if catalog is not self.catalog or self.settings!=spec.to_dict():
+            raise ValueError('增量轮抓工作区不能跨卡池或构筑参数复用')
+        return self.by_guild
+
+
+def draft_pod(catalog,rows,spec,rng,preferred_guilds=None,readiness_hands=40,_packs=None,_scores=None):
     """A single table: decks, pools and packs are never mixed across tables."""
     packs=deal(catalog,rows,spec,rng) if _packs is None else _packs
     opened=[[r["name"] for r in p] for p in packs]
@@ -147,8 +160,8 @@ def draft_pod(catalog,rows,spec,rng,preferred_guilds=None,readiness_hands=40,_pa
     # A player can evaluate the same card several times in a pack. Cache only
     # the part independent of earlier picks. Commander, pair, land and curve
     # bonuses must still be recalculated after each individual pick.
+    static=_scores.for_table(catalog,spec) if _scores is not None else {g:{} for g in preferred}
     for rd in range(spec.rounds):
-        static={g:{} for g in preferred}
         current=packs[rd*spec.players:(rd+1)*spec.players]
         steps=spec.players if spec.discard_after_pass else math.ceil(spec.pack_size/spec.pick_count)
         for step in range(steps):
@@ -208,7 +221,8 @@ def draft_pod(catalog,rows,spec,rng,preferred_guilds=None,readiness_hands=40,_pa
                         wipe_counts[seat]+=1
                     land_counts[seat]+=card['role']=='Land'
                     have_commanders[seat]|=bool(automatic_commander(selected,spec) and selected['identity']==g)
-        for memo in static.values():memo.clear()
+        if _scores is None or sum(map(len,static.values()))>8192:
+            for memo in static.values():memo.clear()
     decks=[build_deck(catalog,[r['name'] for r in pool],spec,rng,preferred[seat],seat,
                       readiness_hands=readiness_hands,_rules=rules) for seat,pool in enumerate(pools)]
     return dict(decks=decks,packs=opened,deck_policy=spec.deck_policy)
@@ -219,13 +233,22 @@ def _varied_commander(cards,choices,best):
     nearby=[row for row in choices if row[2]==identity and len(row[3])==len(spells)
             and row[0][0]>=score[0]-.60 and row[0][1]>=score[1]-.55]
     if len(nearby)<2:return best
-    # A tutor or another payoff does not supply equipment. Prefer a supported
-    # option within the score window, leaving the legal fallback available.
-    def supported(row):
-        plan=attachment_plan(row[1])
-        return not plan or support_count(cards,row[3],plan)>=MIN_ATTACHMENTS
-    nearby=[row for row in nearby if supported(row)]
-    if not nearby:return best
+    # In a pool with equipment specialists, widening the quality window
+    # can displace a proven generalist even if the specialist is later
+    # filtered out. Compare the whole pool at the tighter thresholds.
+    specialist=any(attachment_plan(row[1]) for row in nearby)
+    if specialist:
+        best_plan=attachment_plan(best[1])
+        if not best_plan or support_count(cards,spells,best_plan)>=MIN_ATTACHMENTS:
+            nearby=[row for row in nearby
+                    if row[0][1]>=score[1]-.35 and row[0][0]>=score[0]-.25]
+        # A tutor or another payoff does not supply equipment. If the best
+        # build is unsupported, consider other similarly rated, supported
+        # leaders before falling back to that legal deck.
+        supported=[row for row in nearby if not (plan:=attachment_plan(row[1]))
+                   or support_count(cards,row[3],plan)>=MIN_ATTACHMENTS]
+        if not supported:return best
+        nearby=supported
     def fit(row):
         total,commander,_,selected=row
         # Only credit complementary roles on other spells making the actual cut.
@@ -239,7 +262,7 @@ def _varied_commander(cards,choices,best):
                 matches+=1
                 if matches==8:break
         early=row is nearby[0]
-        bonus=(.34 if matches>=3 else .20) if early else 0.
+        bonus=(.34 if matches>=3 and not specialist else .20) if early else 0.
         return total[0]+.045*matches+.06*(curve_value(commander)<=3)+.2*total[1]+bonus
     # The first picked eligible commander gets a modest preference. No extra RNG
     # consumption: a replay depends on the picked pool and pick order alone.
@@ -392,8 +415,9 @@ def stress_test(catalog,rows,spec,trials=100,progress=lambda x:None):
     mill_pair=None
     if mill_pair_enabled(spec) and MILL_PAIR.keys() <= {r['name'] for r in rows}:
         mill_pair=dict(drafted_together=0,played_together=0,played_single=0)
+    scores=PickScores(catalog,spec)
     for trial in range(trials):
-        pod=draft_pod(catalog,rows,spec,rng)
+        pod=draft_pod(catalog,rows,spec,rng,_scores=scores)
         if first_packs is None:first_packs=pod["packs"]
         for deck in pod["decks"]:
             sizes[len(deck['drafted'])]+=1;total_decks+=1

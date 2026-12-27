@@ -119,3 +119,35 @@ def test_streamed_report_counts_failed_decks_violations_and_components():
     assert result['packs']==[['table 0']] and len(result['examples'])==3
     assert result['examples'][0]['commander']=='Commander 0-1' and all('ready' not in d for d in result['examples'])
     assert result['mana_model']['stream_version']==READINESS_STREAM and result['mana_model']['sampling_version']==OPENING_SAMPLER
+
+
+@pytest.mark.parametrize('mode,varied', [('commander', True), ('commander', False), ('classic', False)])
+def test_reused_pick_scores_preserve_full_decks_and_random_stream(fixture, mode, varied):
+    from cube_ai.draft import PickScores
+    catalog, commander, classic = fixture
+    rows = commander if mode == 'commander' else classic
+    spec = BuildSpec.from_dict(dict(mode=mode, varied_play=varied, deck_policy='balanced'))
+    cache = PickScores(catalog, spec)
+    left = random.Random(8312)
+    right = random.Random(8312)
+    for rotation in range(9):
+        prefs = ['RW'] * spec.players if rotation % 2 == 0 else None
+        expected = draft_pod(catalog, rows, spec, left, prefs)
+        actual = draft_pod(catalog, rows, spec, right, prefs, _scores=cache)
+        assert actual == expected and left.getstate() == right.getstate()
+    assert 0 < sum(map(len, cache.by_guild.values())) <= 8192
+
+
+def test_reused_pick_scores_have_a_fixed_lifetime_and_capacity(fixture):
+    from cube_ai.draft import PickScores
+    catalog, rows, _ = fixture
+    spec = BuildSpec(varied_play=True)
+    scores = PickScores(catalog, spec)
+    scores.by_guild['RW'].update({str(i): None for i in range(8193)})
+    draft_pod(catalog, rows, spec, random.Random(2), _scores=scores)
+    assert '8192' not in scores.by_guild['RW']
+    with pytest.raises(ValueError):
+        scores.for_table(SimpleNamespace(cards=catalog.cards), spec)
+    spec.pair_themes['RW'].append('spells')
+    with pytest.raises(ValueError):
+        scores.for_table(catalog, spec)
