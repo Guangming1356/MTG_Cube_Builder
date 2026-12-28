@@ -41,6 +41,15 @@ const text = value => ({nodeType: 3, nodeValue: value});
 const startsContext={esc:s=>s.replace('<','&lt;')};
 vm.runInNewContext(source.slice(source.indexOf('function renderStarts('),source.indexOf('function renderOpeningActions(')),startsContext);
 assert.equal(startsContext.renderStarts(undefined),'');
+assert.equal(startsContext.renderOpeningCycles(undefined),'');
+assert.equal(startsContext.renderActivationReview(undefined),'');
+const cy={cycles:4,own:1,off:1,ability:1,attack:0,quiet:1};
+const cyclesHtml=startsContext.renderOpeningCycles({total:cy,groups:{'<B':cy}});
+assert.ok(cyclesHtml.includes('&lt;B') && cyclesHtml.includes('<td>4</td><td>1</td><td>1</td><td>1</td><td>0</td><td>1</td>'));
+const activated=startsContext.renderActivationReview({examples:[{name:'<A',deck_games:8,cast_games:4,used_games:6,activated:5,triggered:12}]});
+assert.ok(activated.includes('&lt;A') && activated.includes('<td>8</td><td>4</td><td>2</td><td>5</td><td>12</td>'));
+for(const [,phrase] of (cyclesHtml+activated+startsContext.renderActivationReview({examples:[]})).matchAll(/>([^<>]*[一-龥][^<>]*)</g))assert.ok(translations[phrase],phrase);
+const usageLine=text('使用 6 局，启动 5 次，触发 12 次');
 assert.equal(startsContext.renderCrossStarts({}),'');
 const startHtml=startsContext.renderStarts({games:10,wins:4,missing:1,groups:{'<R':{starts:2,seats:4}}});
 assert.ok(startHtml.includes('&lt;R') && startHtml.includes('<td>2</td><td>4</td>'));
@@ -71,7 +80,7 @@ const gameLink = text('第 2 桌第 2 局。第 25 回合胜者剩 4 点生命�
 for (const line of [sample, thresholds, gameLink]) assert.ok(html.includes(line.nodeValue));
 const wipes = text('主牌有 39 张群体生物解牌，另有 7 张范围有限、3 张只处理非生物。只有第一类计入扫场下限，实际效果取决于费用、时机和场面。');
 const fixing = text('双色牌组中，259 / 269 副选入了能覆盖两色的地。包含找地地，部分地的产色取决于场面。');
-const root = new Element('HTML', [new Element('P',[sample]),new Element('P',[thresholds]),new Element('A',[gameLink]),new Element('P',[wipes]),new Element('P',[fixing]),new Element('SUMMARY',[usage]),new Element('P',[earlyCurve]),new Element('H3',[actionsHeading]),... [firstLine,crossLine,equalLine].map(t=>new Element('P',[t])),new Element('P',[gaps]),new Element('DIV',[pair]),new Element('DIV',[learning]),new Element('DIV', [content]), new Element('DIV', [dynamic]), new Element('DIV', [metric]), option, report]);
+const root = new Element('HTML', [new Element('P',[sample]),new Element('P',[thresholds]),new Element('A',[gameLink]),new Element('P',[wipes]),new Element('P',[fixing]),new Element('SUMMARY',[usage]),new Element('P',[earlyCurve]),new Element('H3',[actionsHeading]),... [firstLine,crossLine,equalLine,usageLine].map(t=>new Element('P',[t])),new Element('P',[gaps]),new Element('DIV',[pair]),new Element('DIV',[learning]),new Element('DIV', [content]), new Element('DIV', [dynamic]), new Element('DIV', [metric]), option, report]);
 const selector = new Element('SELECT');
 const preview = new Element('DIV');
 let observer;
@@ -81,6 +90,7 @@ const context = {document: {documentElement: root, getElementById: id => id === 
   fetch: async () => ({ok: true, json: async () => ({'前期行动':translations['前期行动'],'你好': 'Hello', '选项': 'Option', '再见': 'Goodbye', '颜色身份': 'Color identity'})})};
 vm.runInNewContext(fs.readFileSync(process.argv[2], 'utf8'), context);
 setImmediate(() => {
+  assert.equal(usageLine.nodeValue,'Used in 6 games · 5 activations · 12 triggers');
   assert.match(firstLine.nodeValue,/first player won 4 of 10/);
   assert.match(crossLine.nodeValue,/old deck went first 8 times, the new deck 4 times/);
   assert.equal(equalLine.nodeValue,'Equal-weight estimate 4.0%, 95% interval -20.0% to 30.0%.');
@@ -109,6 +119,7 @@ setImmediate(() => {
   assert.equal(gameLink.nodeValue, '第 2 桌第 2 局。第 25 回合胜者剩 4 点生命，落后 22 点。');
   assert.equal(wipes.nodeValue, '主牌有 39 张群体生物解牌，另有 7 张范围有限、3 张只处理非生物。只有第一类计入扫场下限，实际效果取决于费用、时机和场面。');
   assert.equal(actionsHeading.nodeValue,'前期行动');
+  assert.equal(usageLine.nodeValue,'使用 6 局，启动 5 次，触发 12 次');
   assert.ok(startHtml.includes(firstLine.nodeValue) && crossHtml.includes(equalLine.nodeValue));
   assert.equal(content.nodeValue, '再见');
   assert.match(pair.nodeValue,/同时入组 6 副/);

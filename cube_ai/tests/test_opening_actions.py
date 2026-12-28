@@ -76,3 +76,5 @@ def test_cached_result_recomputes_observations_without_editing_storage(tmp_path,
     assert r['cache_hit'] and r['opening_actions']['a']==dict(cast=True,attacked=False)
     assert stale['opening_actions']=={'stale':1}
     assert r['first_player']=='a' and stale['first_player']=='b'
+    assert r['opening_cycles']==dict(a=['own','quiet','quiet','quiet'],b=['quiet']*4)
+    assert 'opening_cycles' not in stale

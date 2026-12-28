@@ -158,13 +158,31 @@ def gate_lines(gates, english=True):
     return lines
 
 
+def activation_lines(training,english=True):
+    review=training.get('activation_review')
+    if not review:
+        return []
+    def label(zh):
+        return translate_text(zh) if english else zh
+    lines=['## '+label('未施放也能发挥作用的牌'),'']
+    if not review['examples']:
+        return lines+[label('本次训练没有记录到仅启动、未施放的牌。'),'']
+    lines+=[label('训练对局中，施放或启动异能都算使用。同一张牌每局最多加分一次，自动触发单独列出。下表按只启动、未施放的局数列出前八张。'),'']
+    columns=['牌名', '入组局数', '施放局数', '仅启动局数', '启动次数', '触发次数']
+    lines+=['| '+' | '.join(map(label,columns))+' |','|---|'+'---:|'*5]
+    for row in review['examples']:
+        extra=row['used_games']-row['cast_games']
+        lines.append(f"| {row['name']} | {row['deck_games']} | {row['cast_games']} | {extra} | {row['activated']} | {row['triggered']} |")
+    return lines+['']
+
+
 def optimization_report_english(result):
     """Render the decision, measured outcomes, gates, and each proposed swap."""
     from .turn_order import comparison_lines
     s=result['structural'];t=result['training'];cross=result['cross']
     lines=['# Forge feedback optimization report','',f"Status: {result['status']}; proposed swaps: {len(result['swaps'])}.",
         f"Training games completed: {t['completed']}/{t['attempted']}.",
-        '', '## Structural results (not win rates)','',
+        '', *activation_lines(t), '## Structural results (not win rates)','',
         f"Mean: {s['mean_before']:.6f} → {s['mean_after']:.6f}; 10th percentile: {s['p10_before']:.6f} → {s['p10_after']:.6f}; color-pair gap: {s['gap_before']:.6f} → {s['gap_after']:.6f}.",
         f"Pod bootstrap 95% interval: {s.get('pod_bootstrap95')}.",
         '', '## Match results','',

@@ -56,3 +56,5 @@ Version 0.2.42 counts each X as 1 when estimating early plays. Balanced decks ca
 Version 0.2.43 adds an Opening actions table to Forge results and both reports. Compare the share of seats that cast a spell on their first two turns with the share that attacked by their fifth turn. The counts use final deck colors. Each batch reuses card checks and roles to speed up repeated drafts.
 
 Version 0.2.44 shows who actually went first in Commander and Vintage. In three-player cross-play, the optimizer checks that a candidate still leads after giving equal weight to games started by each of the three decks. The Forge results and the exported reports explain how the check works.
+
+Version 0.2.45 counts cards used through activated abilities in Forge feedback, including cycling. A card earns usage credit once per game even if it was both activated and cast. The opening summary shows how often each color group acted during the first four complete turn cycles, including spells on other players’ turns.

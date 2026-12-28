@@ -30,8 +30,8 @@ from .performance import Timings
 from .turn_order import comparison_lines, cross_starts, first_player
 
 OPTIMIZATIONS=ROOT/'optimizations'
-POLICY_VERSION='forge-feedback-1.9'
-TRACE_VERSION='forge-event-boundaries-2'
+POLICY_VERSION='forge-feedback-1.10'
+TRACE_VERSION='forge-ability-events-3'
 _eligible_cache={}
 # Sparse self-play cannot justify cutting these efficient, broadly useful spells.
 # This expert guard is versioned policy, not invented training labels.
@@ -143,19 +143,20 @@ def game_trace(catalog,log,decks,*,extended=False):
     cards={};players={};active=None
     for d in decks:
         players[d['id']]=dict(own_turns=0,turn_spells=[],casts=Counter(),activations=Counter(),
-            spellcasts=0,first_spell_turn=None,damage_taken=0,loss_reason=None)
+            activated=Counter(),triggered=Counter(),spellcasts=0,first_spell_turn=None,damage_taken=0,loss_reason=None)
         if extended:
             players[d['id']].update(cycle_spells=[],cycle_activations=[],cycle_attacks=[],early_offturn_casts=0)
         for n in d['spells']+([d['commander']] if d.get('commander') else []):
-            c=catalog.cards[n]
             cards[n.split(' // ')[0]]=n
             if ' // ' in n:cards[n.split(' // ')[1]]=n
             for face in n.split(' // '):
                 if primary:=native_names.get(face):cards.setdefault(primary,n)
-    card_prefixes=sorted(cards.items(),key=lambda x:-len(x[0]))
     def name_of(text):
         if text in cards:return cards[text]
-        return next((name for prefix,name in card_prefixes if text.startswith(prefix+' targeting') or text.startswith(prefix+' (')),None)
+        # Targets can contain object ids and card names of their own.
+        # Only the source before Forge's first suffix gets credit.
+        source=text.partition(' targeting ')[0].partition(' (')[0]
+        return cards.get(source)
     for event in iter_log_events(log,split_auxiliary=True):
         turn=re.match(r'Turn: Turn (\d+) \(Ai\(\d+\)-([^\)]+)\)',event)
         if turn:
@@ -177,7 +178,10 @@ def game_trace(catalog,log,decks,*,extended=False):
         ability=re.match(r'Add To Stack: Ai\(\d+\)-(\S+) (activated|triggered) (.+)',event)
         if ability and ability[1] in players:
             n=name_of(ability[3])
-            if n:players[ability[1]]['activations'][n]+=1
+            if n:
+                # Keep the historic combined field for old evidence consumers.
+                players[ability[1]]['activations'][n]+=1
+                players[ability[1]][ability[2]][n]+=1
             if extended and ability[2]=='activated' and players[ability[1]]['cycle_activations']:
                 players[ability[1]]['cycle_activations'][-1]+=1
         if extended:
@@ -194,7 +198,8 @@ def game_trace(catalog,log,decks,*,extended=False):
         p['no_spell_first4_rate']=sum(x==0 for x in first)/max(1,len(first))
         p['finisher_casts']=sum(count for n,count in p['casts'].items() if catalog.cards[n]['finisher'])
         p['interaction_casts']=sum(count for n,count in p['casts'].items() if catalog.cards[n]['interaction'])
-        p['casts']=dict(p['casts']);p['activations']=dict(p['activations'])
+        for key in ('casts','activations','activated','triggered'):
+            p[key]=dict(p[key])
         if extended:
             # A player's last interval is right-censored at game end. Four
             # complete cycles require observing the start of their fifth turn.
@@ -235,9 +240,22 @@ def evidence_from_match(catalog,result):
             pod_stat['draws']+=int(r['outcome']=='draw')
         for d in tables[r['pod']]['decks']:
             p=trace['players'][d['id']]
-            for n in d['spells']+[d['commander']]:
-                c=card_stats[n];c['deck_games']+=1;c['cast_games']+=int(p['casts'].get(n,0)>0)
-                c['casts']+=p['casts'].get(n,0);c['ability_events']+=p['activations'].get(n,0)
+            # Match only the acting seat's own list. A stolen card's
+            # activation must not become evidence for its original owner.
+            names=dict.fromkeys(d['spells'])
+            if d.get('commander'):names[d['commander']]=None
+            for n in names:
+                c=card_stats[n]
+                casts=p['casts'].get(n,0)
+                activated=p['activated'].get(n,0)
+                triggered=p['triggered'].get(n,0)
+                c['deck_games']+=1
+                c['cast_games']+=int(casts>0)
+                c['used_games']+=int(casts>0 or activated>0)
+                c['casts']+=casts
+                c['activated']+=activated
+                c['triggered']+=triggered
+                c['ability_events']+=activated+triggered
     normal=result['summary']['completed'];all_players=[p for t in traces for p in t['players'].values()]
     full_cycles=[p for p in all_players if p['complete_early_cycles']==4]
     summary=dict(completed=normal,attempted=result['summary']['games'],skipped_pods=result['skipped_pods'],
@@ -250,7 +268,14 @@ def evidence_from_match(catalog,result):
         no_finisher_cast_rate=statistics.mean(p['finisher_casts']==0 for p in all_players) if all_players else None,
         deckout_rate=statistics.mean('draw a card' in (p['loss_reason'] or '') or 'library' in (p['loss_reason'] or '').lower() for p in all_players) if all_players else None,
         median_global_turns=statistics.median(t['turns'] for t in traces) if traces else None)
-    return dict(match_id=result['match_id'],summary=summary,traces=traces,
+    # Surface examples where counting only spells missed a use, without
+    # ranking cards by win rate or repeating a card for every activation.
+    examples=[dict(name=n,**stats) for n,stats in card_stats.items()
+              if stats['used_games']>stats['cast_games']]
+    examples.sort(key=lambda r:(r['cast_games']-r['used_games'],r['name']))
+    summary['activation_review']=dict(extra_uses=sum(r['used_games']-r['cast_games'] for r in examples),
+                                      distinct_cards=len(examples),examples=examples[:8])
+    return dict(match_id=result['match_id'],trace_version=TRACE_VERSION,summary=summary,traces=traces,
         cards={n:dict(v) for n,v in sorted(card_stats.items())},guilds=result['summary']['guilds'],
         preferred_guilds={g:dict(c) for g,c in sorted(preferred.items())},
         preferred_pods={g:dict(pods=len(pods),score_sum=sum((c['wins']+c['draws']/3)/c['appearances'] for c in pods.values()))
@@ -329,10 +354,22 @@ def feedback_model(catalog,evidence,drafts):
             for component in (['fodder','outlet','reward'] if package=='sacrifice' else ['entry','return','target']):
                 key=package+':'+component
                 needs[g]['package_gaps'][key]=statistics.mean(component in d.get('design',{}).get('packages',{}).get(package,{}).get('missing',[]) for d in decks) if decks else 0
-    return dict(version=POLICY_VERSION,early_no_spell=early,early_activity_metric='completed_cycle_no_action' if use_cycles else 'legacy_own_turn_no_spell',finisher_uncast=finisher,guilds=needs,
+    return dict(version=POLICY_VERSION,usage_metric='cast_or_activated' if evidence.get('trace_version')==TRACE_VERSION else 'cast_only',
+        early_no_spell=early,early_activity_metric='completed_cycle_no_action' if use_cycles else 'legacy_own_turn_no_spell',finisher_uncast=finisher,guilds=needs,
         guild_attribution='draft_preference',
         low_weight=.15+.35*early,finisher_weight=.12+.25*finisher,
         note='权重来自整副牌的缺口与真实行为；色组按轮抓偏好归组，同桌对局先取平均再收缩，平局按三人中性的三分之一计分。该分数不是预测胜率。未施放牌不扣分，未知牌不伪造样本。')
+
+def usage_bonus(observed):
+    """One positive observation per deck-game, including cycling abilities.
+
+    Legacy evidence combines triggers and activations. Only its casts are
+    unambiguous. Keep the original shrinkage and ceiling for both paths.
+    """
+    games=observed.get('deck_games',0)
+    used=observed.get('used_games',observed.get('cast_games',0))
+    return .06*min(games,used)/(games+8)
+
 
 def utility(card,model,game_stats=None,spec=None):
     available=[g for g in GUILDS if card['identity']=='C' or set(card['identity'])<=set(g)]
@@ -344,7 +381,7 @@ def utility(card,model,game_stats=None,spec=None):
         .08*card['creature']*(1+model['guilds'][g]['creature'])) for g in available)/max(1,len(available))
     observed=game_stats or {}
     # Positive evidence only: no negative inference about unseen cards or undrawn hands.
-    use=.06*observed.get('cast_games',0)/(observed.get('deck_games',0)+8)
+    use=usage_bonus(observed)
     components=package_roles(card)
     support=sum(model['guilds'][g].get('package_gaps',{}).get(p+':'+k,0)*components[p]['return_' if k=='return' else k]
         for g in available for p,keys in {'sacrifice':['fodder','outlet','reward'],'reanimator':['entry','return','target']}.items() for k in keys)/max(1,len(available))
@@ -371,7 +408,7 @@ def propose_revision(catalog,rows,spec,protocol,evidence,drafts,progress=print):
         if value is None:return utility(c,model,evidence['cards'].get(c['name']) if observed else None,spec=spec)
         if observed:
             stats=evidence['cards'].get(c['name'],{})
-            value+=.06*stats.get('cast_games',0)/(stats.get('deck_games',0)+8)
+            value+=usage_bonus(stats)
         return value
     by_slot=defaultdict(list)
     for c in eligible:
@@ -697,11 +734,12 @@ def _finish_revision(catalog,out,progress=print):
     with (out/'swaps.csv').open('w',encoding='utf-8-sig',newline='') as f:
         writer=csv.DictWriter(f,fieldnames=['remove','add','role','identity','reason']);writer.writeheader()
         writer.writerows({k:r[k] for k in writer.fieldnames} for r in selection['swaps'])
-    from .localization import gate_lines
+    from .localization import gate_lines, activation_lines
     decision='暂定改进版' if status=='provisional' else '实验候选'
     lines=['# Forge 数据反馈改进报告','',f'状态：{decision}；替换 {len(selection["swaps"])} 张；{len(rows)} 张原版保留。','',
         '## 改进目标','用实际对局及轮抓后可构筑牌组改进 Cube。','',
         '## 评估样本',f'训练 {report["training"]["completed"]}/{report["training"]["attempted"]} 局；{len(protocol["ranking_seeds"])} 桌开发轮抓。独立结构测试 {structural_pods} 桌、{structural_pods*3} 副牌组；新旧各 {holdout_pods*3} 局；交叉 {cross["attempted"]} 局。','',
+        '\n'.join(activation_lines(report['training'],english=False)),
         '## 检查方法','按整桌保留独立种子；卡表先冻结；每次替换严格审计；同色、同费用档、生物密度保留；引擎异常排除；每三局轮换座位。','',
         '## 评估结果',f'结构指标（不是胜率）：均值 {paired["mean_before"]:.6f} → {paired["mean_after"]:.6f}；第10百分位 {paired["p10_before"]:.6f} → {paired["p10_after"]:.6f}；色组差 {paired["gap_before"]:.6f} → {paired["gap_after"]:.6f}。',
         f'按整桌重采样的结构差95%区间：{paired["pod_bootstrap95"]}。',

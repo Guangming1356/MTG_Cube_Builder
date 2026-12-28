@@ -19,7 +19,7 @@ from pathlib import Path
 
 from .life_review import annotate as annotate_life, summarize_life, report_lines as life_lines
 from .turn_order import first_player, summarize_starts, report_lines as start_lines
-from .opening_actions import opening_actions, summarize_actions, report_lines as action_lines
+from .opening_actions import opening_review, summarize_actions, summarize_cycles, report_lines as action_lines
 from .config import ROOT
 from .draft import draft_pod, PickScores
 from .engine import audit
@@ -287,10 +287,13 @@ def annotate(record,log,order,game_format):
     # Old cache entries may lack observations or contain stale ones.
     record.pop('first_player',None)
     record.pop('opening_actions',None)
+    record.pop('opening_cycles',None)
     if record.get('outcome') in ('win','draw'):
         record['first_player']=first_player(log,order)
-        actions=opening_actions(log,order)
-        if actions:record['opening_actions']=actions
+        review=opening_review(log,order)
+        if review:
+            record['opening_actions'],cycles=review
+            if cycles:record['opening_cycles']=cycles
     return annotate_life(record,log,order,game_format)
 
 
@@ -414,6 +417,7 @@ def summarize(records,pods):
         any(d.get('buildable') and d.get('identity')==g for d in p['decks'])}) for g in groups}
     diagnostics=Counter(finding['code'] for record in records for finding in record.get('diagnostics',[]))
     return dict(turn_order=summarize_starts(records,identities),
+        opening_cycles=summarize_cycles(records,identities),
         opening_actions=summarize_actions(records,identities),life_review=summarize_life(records),outcomes=dict(outcomes),games=len(records),completed=outcomes['win']+outcomes['draw'],diagnostics=dict(diagnostics),
         executed_games=sum(not r.get('cache_hit') for r in records),reused_games=sum(bool(r.get('cache_hit')) for r in records),
         completed_draft_pods=len(completed_pods),independent_pods_by_guild=independent,

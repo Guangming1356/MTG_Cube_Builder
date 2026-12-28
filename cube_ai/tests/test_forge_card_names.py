@@ -96,6 +96,7 @@ def test_native_log_primary_and_back_names_recover_catalog_names():
     p=game_trace(SimpleNamespace(cards=cards),log,[deck],extended=True)['players']['a']
     assert p['casts']=={front:1,double:1} and p['finisher_casts']==1
     assert p['activations']=={front:1,double:1} and p['spellcasts']==3
+    assert p['triggered']=={front:1} and p['activated']=={double:1}
 
 
 def test_maintainer_manifest_rejects_incomplete_or_wrong_native_resolution(tmp_path):

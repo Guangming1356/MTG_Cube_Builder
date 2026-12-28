@@ -18,6 +18,7 @@
     'Continue with ChatGPT':'使用 ChatGPT 继续'
   };
   const dynamicRules = [
+    [/^使用 (\d+) 局，启动 (\d+) 次，触发 (\d+) 次$/, (_,games,a,t) => `Used in ${games} games · ${a} activations · ${t} triggers`],
     [/^可确认先手的 (\d+) 局中，先手赢了 (\d+) 局。另有 (\d+) 局无法确认先手，已排除。$/, (_,n,w,m) => `The first player won ${w} of ${n} games with a known start. Games with an unknown start are excluded (${m}).`],
     [/^旧版先手 (\d+) 次，新版先手 (\d+) 次，固定对手先手 (\d+) 次。另有 (\d+) 局无法确认先手，未计入等权比较。$/, (_,a,b,c,d) => `The old deck went first ${a} times, the new deck ${b} times and the reference deck ${c} times. Games with an unknown start are excluded from the equal-weight check (${d}).`],
     [/^等权差值为 (-?\d+\.\d)%，95% 区间为 (-?\d+\.\d)% 至 (-?\d+\.\d)%。$/, (_,d,a,b) => `Equal-weight estimate ${d}%, 95% interval ${a}% to ${b}%.`],
