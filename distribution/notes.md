@@ -1,15 +1,17 @@
-## 0.2.45 — Cards used without casting
+## 0.2.46 — Which cards can Forge actually play?
 
-- A card like Trumpeting Carnosaur can be discarded to deal damage. The Commander optimizer now recognizes that use. A card gets credit once per game for a cast or an activation, even if both happen. Automatic triggers appear separately. Old evidence with only a combined ability count still uses casts alone.
-- The Forge results and reports for Commander and Vintage break down the first four full cycles by final deck colors. Each cycle counts once, in order of priority, for casting on your turn, casting on another turn, activating an ability, attacking or none of those actions. Land drops and triggered abilities are excluded.
-- In 30 new three-player training games the optimizer found 12 additional uses across 7 cards. In 29 separate completed games it found 14 across 6 cards. One more game was excluded after a Forge AI decision timed out. Both scoring versions selected the same four swaps in this test. These observations measure card use, not win rate.
+- In the Forge compatibility settings, choose experimental mode to let the AI try ten previously restricted nonland cards, including Beast Within, Faithless Looting and Sylvan Library. Automatic mode remains the default.
+- This option requires the supported bundled version of Forge. It creates a shared local copy of the card scripts (about 28 MiB) and changes only AI permissions. Original scripts and results from other modes stay separate.
+- Commander and Vintage reports list the cards covered by the option and nonland cards still flagged for exclusion in the supported archive. Check that list before cutting a card for low usage.
+- In 30 held-out three-player games per mode, the adapted cards appeared in decks 105 times. The AI cast the card at least once in 37 of those cases, up from zero with the same decks, seeds and starting players. In eight paired Vintage games the count went from 0 to 9 out of 14. This measures card use, not win rate or play quality.
 
-Extract the full Windows x64 ZIP and double-click **启动Cube助手.exe**. New installations start in English. Keep your previous folder for personal data.
+Extract the full Windows x64 ZIP and double-click **启动Cube助手.exe**. New installations start in English. Keep your original folder with personal data.
 
-## 0.2.45 — 没有施放，也能发挥作用
+## 0.2.46 — 看看 Forge AI 能用哪些牌
 
-- 弃掉 Trumpeting Carnosaur 造成伤害，现在也能计入指挥官优化器的用牌记录。施放或启动异能都算使用，同一张牌每局只计一次。自动触发单独列出。旧记录若没有区分启动和触发，仍只按施放计分。
-- 指挥官和 Vintage 的 Forge 结果页与报告都能按最终色组查看前四个完整行动周期。每个周期依次检查己方回合施法、其他回合施法、启动异能和宣告进攻，只计入第一个符合的类别。下地和自动触发不计入。
-- 新跑的 30 局三人训练对局中，优化器额外识别了 7 张牌的 12 次使用。另有 29 局独立完成的测试，额外识别了 6 张牌的 14 次使用，排除了 1 局 Forge AI 决策超时。此次两种评分选出了相同的 4 组换牌，尚无胜率提升结论。
+- 在 Forge 兼容性设置中选择实验模式，让 AI 尝试使用 Beast Within、Faithless Looting 和 Sylvan Library 等十张原本受限的非地牌。默认仍为自动模式。
+- 实验模式需要匹配的内置 Forge 版本。所有模拟进程共用一份约 28 MiB 的本地副本，只修改 AI 用牌权限。原始牌张脚本保持不变，不同模式的对局缓存分开保存。
+- 指挥官和 Vintage 报告会列出这套 Cube 中已适配的牌，以及已知牌库里仍带有 AI 排除标记的非地牌。根据低使用率换牌前，可以先查这份名单。
+- 用同一批套牌、种子和先手，各模式分别跑了 30 局留出的三人测试。按每名玩家每局每张牌计，适配牌共入组 105 次，至少施放一次的记录从 0 增至 37。另有 8 对 Vintage 测试，14 次入组中从 0 增至 9。这些数字只反映用牌情况，不能据此判断胜率或决策质量。
 
 解压完整 Windows x64 压缩包，双击 **启动Cube助手.exe**。新安装默认英文，可切换中文。请保留存有个人数据的原文件夹。

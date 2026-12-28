@@ -44,6 +44,8 @@
 
 0.2.45 的 Forge 反馈会识别循环等启动式异能。同一张牌在一局内既启动又施放也只计一次使用。前四个完整行动周期的汇总可以按最终色组查看，包含在其他玩家回合施放的咒语。
 
+0.2.46 可在 Forge 兼容性设置中选择实验模式，让 AI 尝试使用 Faithless Looting、Beast Within 等十张原本受限的非地牌。报告会列出 Cube 中仍受限的非地牌，便于判断低使用率的原因。默认仍为自动模式。
+
 ## 普通玩家从这里开始
 
 1. 打开 [最新版本下载](https://github.com/Guangming1356/MTG_Cube_Builder/releases/latest)。

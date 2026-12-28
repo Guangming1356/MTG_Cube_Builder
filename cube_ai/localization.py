@@ -120,6 +120,8 @@ def match_report_english(result):
         lines.append('Games were saved. Automatic learning could not finish. Try updating the model again.')
     from .life_review import report_lines as life_lines
     from .opening_actions import report_lines as action_lines
+    from .forge_ai_cards import report_lines as ai_lines
+    lines.extend(ai_lines(result))
     lines.extend(life_lines(summary))
     from .turn_order import report_lines as start_lines
     lines.extend(['',*action_lines(summary),*start_lines(summary)])

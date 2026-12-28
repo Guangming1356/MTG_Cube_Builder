@@ -19,6 +19,7 @@ from pathlib import Path
 
 from .life_review import annotate as annotate_life, summarize_life, report_lines as life_lines
 from .turn_order import first_player, summarize_starts, report_lines as start_lines
+from .forge_ai_cards import report_lines as ai_lines
 from .opening_actions import opening_review, summarize_actions, summarize_cycles, report_lines as action_lines
 from .config import ROOT
 from .draft import draft_pod, PickScores
@@ -61,13 +62,7 @@ def campaign_resources(workers=0):
     if getattr(_campaign,'depth',0):_campaign.resources=resources
     return resources
 
-def worker_home(config,out):
-    """Share read-only assets; isolate preferences, caches and rolling engine logs."""
-    key=(str(Path(config['home']).resolve()),str(out.resolve()))
-    cached=getattr(_worker_state,'home',None)
-    if cached and cached[0]==key:return cached[1]
-    home=out/'engine'/('worker_'+uuid.uuid4().hex[:10]);home.mkdir(parents=True)
-    target=Path(config['home']).resolve()/'res';link=home/'res'
+def _link_resources(target,link):
     if os.name=='nt':
         try:
             import _winapi
@@ -80,6 +75,20 @@ def worker_home(config,out):
                 env=env,check=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
                 creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
     else:link.symlink_to(target,target_is_directory=True)
+
+
+def worker_home(config,out):
+    """Share read-only assets; isolate preferences, caches and rolling engine logs."""
+    key=(str(Path(config['home']).resolve()),str(out.resolve()),config.get('ai_archive'))
+    cached=getattr(_worker_state,'home',None)
+    if cached and cached[0]==key:return cached[1]
+    home=out/'engine'/('worker_'+uuid.uuid4().hex[:10]);home.mkdir(parents=True)
+    target=Path(config['home']).resolve()/'res';link=home/'res'
+    if config.get('ai_archive'):
+        from .forge_ai_cards import worker_resources
+        worker_resources(target,link,config,_link_resources)
+    else:
+        _link_resources(target,link)
     (home/'forge.profile.properties').write_text(
         f'userDir={escaped((home/"userdata").resolve())}\ncacheDir={escaped((home/"cache").resolve())}\n',encoding='ascii')
     _worker_state.home=(key,home)
@@ -119,7 +128,8 @@ def configuration(compatibility_mode=None):
             value['backend']='resident'
     except (OSError,ValueError,KeyError):pass
     from .forge_compat import apply as compatibility
-    value=compatibility(value,mode=compatibility_mode)
+    from .forge_ai_cards import configure
+    value=configure(compatibility(value,mode=compatibility_mode))
     from .java_launcher import launcher
     value['java']=launcher(value['java'])
     from .tuning import apply
@@ -128,7 +138,8 @@ def configuration(compatibility_mode=None):
 def status():
     try:
         config=configuration()
-        return dict(available=True,version=config['version'],pilot='Forge 原生 AI',seed_supported=True,backend=config['backend'],compatibility=config.get('compatibility'))
+        return dict(available=True,version=config['version'],pilot='Forge 原生 AI',seed_supported=True,
+                    backend=config['backend'],compatibility=config.get('compatibility'),ai_cards=config.get('ai_cards'))
     except (ValueError,OSError,KeyError,json.JSONDecodeError) as e:
         return dict(available=False,reason=str(e))
 
@@ -136,7 +147,7 @@ def status():
 def engine_description(config):
     from .tuning import engine_key
     return dict(version=config['version'],jar_sha256=config.get('jar_sha256'),java=config.get('java'),backend=config.get('backend','isolated'),
-                pilot='Forge native AI',rng='Forge -s',fingerprint=engine_key(config),compatibility=config.get('compatibility'))
+                pilot='Forge native AI',rng='Forge -s',fingerprint=engine_key(config),compatibility=config.get('compatibility'),ai_cards=config.get('ai_cards'))
 
 def card_index(config):
     from .forge_card_names import INDEX_VERSION,ASSET_SHA,script_names,verified_runtime_aliases,manifest_available
@@ -196,9 +207,14 @@ def engine_name(name,index):
     return index.get(name.casefold()) or index.get(name.split(' // ')[0].casefold())
 
 def coverage(rows,config=None):
-    index=card_index(config or configuration())
+    config=config or configuration()
+    index=card_index(config)
     missing=[r['name'] for r in rows if not engine_name(r['name'],index)]
-    return dict(total=len(rows),supported=len(rows)-len(missing),missing=missing)
+    from .forge_ai_cards import review
+    result=dict(total=len(rows),supported=len(rows)-len(missing),missing=missing)
+    info=review(config,(r['name'] for r in rows))
+    if info is not None:result['ai_cards']=info
+    return result
 
 def write_deck(deck,path,index,catalog,spec=None):
     """Export exactly 60 including commander; free basics are not draft cards."""
@@ -503,6 +519,8 @@ def simulate(catalog,rows,spec,pods=10,games_per_pod=3,clock_seconds=90,progress
         (out/'report.json').write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8')
         (out/'cube.json').write_text(json.dumps(dict(cards=rows,spec=spec.to_dict()),ensure_ascii=False,indent=2),encoding='utf-8')
         text=f'# Forge 实战报告\n\n- 引擎：{config["version"]}，Forge 原生 AI\n- 轮抓：{pods} 桌；每桌 {games_per_pod} 局，轮换三个座位\n- 牌组：60 张含指挥官，基本地自由补入，40 点生命\n- 正常完成：{result["summary"]["completed"]}/{len(records)} 局\n- 结果：{json.dumps(result["summary"]["outcomes"],ensure_ascii=False)}\n\n{result["limitation"]}\n\n'
+        if details:=ai_lines(result,english=False):
+            text+='\n'.join(details)+'\n'
         if life:=life_lines(result['summary'],english=False):
             text+='\n'.join(life)+'\n\n'
         if actions:=action_lines(result['summary'],english=False):

@@ -25,8 +25,8 @@ def _sha(path):
 def apply(config,mode=None):
     value=dict(config)
     mode=mode or os.getenv('CUBE_FORGE_COMPAT') or value.get('compatibility_mode','auto')
-    if mode not in {'auto','off'}:raise ValueError('Forge 兼容修复设置需为 auto 或 off')
-    for key in ['extra_classpath','native_main_class','native_add_opens']:value.pop(key,None)
+    if mode not in {'auto','off','ai'}:raise ValueError('请选择有效的 Forge 兼容模式')
+    for key in ['extra_classpath','native_main_class','native_add_opens','ai_archive','ai_cards']:value.pop(key,None)
     value['compatibility']=dict(id=ID,mode=mode,active=False,reason='disabled' if mode=='off' else 'not_installed')
     if mode=='off':return value
     path=ASSETS/'manifest.json'
@@ -60,7 +60,11 @@ def apply(config,mode=None):
 
 def signature(config):
     info=config.get('compatibility',{})
-    return info.get('sha256','') if info.get('active') else ''
+    base=info.get('sha256','') if info.get('active') else ''
+    cards=config.get('ai_cards') or {}
+    if cards.get('active'):
+        return base+'+ai:'+cards['sha256']
+    return base
 
 
 def bundle_files(assets=None):
@@ -82,7 +86,7 @@ def bundle_files(assets=None):
 
 
 def set_mode(mode):
-    if mode not in {'auto','off'}:raise ValueError('请选择自动修复或原始引擎')
+    if mode not in {'auto','off','ai'}:raise ValueError('请选择有效的 Forge 兼容模式')
     if os.getenv('CUBE_FORGE_COMPAT'):raise ValueError('当前由 CUBE_FORGE_COMPAT 环境变量控制，请先移除该覆盖设置')
     from .forge_setup import RUNTIME
     from .task_control import atomic_json

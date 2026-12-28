@@ -156,6 +156,8 @@ def simulate(catalog,rows,spec,pods=10,games_per_pod=8,clock_seconds=90,progress
         text=(f'# Forge 传统轮抽对局报告\n\n- 引擎：{config["version"]}；每局两人、40 张、20 点生命\n'
               f'- 轮抽：{pods} 桌；每桌计划 {games_per_pod} 局；跳过配对 {skipped} 局\n'
               f'- 正常完成：{summary["completed"]}/{len(records)} 局\n\n{result["limitation"]}\n\n')
+        if details:=forge.ai_lines(result,english=False):
+            text+='\n'.join(details)+'\n'
         if life:=forge.life_lines(summary,english=False):
             text+='\n'.join(life)+'\n\n'
         if actions:=forge.action_lines(summary,english=False):
